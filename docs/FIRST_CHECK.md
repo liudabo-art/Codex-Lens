@@ -2,6 +2,8 @@
 
 准备一个已经在 CC Switch 或 Codex++ 中使用的 Codex／Claude 中转。先跑一次 10 题巡检，看看报告能不能帮你决定是否值得复测。下面的界面和分数均为合成示例。只想了解结果，可以直接打开示例报告。[下载桌面端](https://github.com/liudabo-art/Codex-Lens/releases) · [安装指南](INSTALLATION.md) · [示例报告](EXAMPLE_REPORT.md)
 
+**官方 Gemini 对照提示（2026-12-03）。** 自 12 月 1 日起，`gemini-2.5-pro` 和 `gemini-2.5-flash` 的官方请求分别转到 `gemini-3.8-flash`、`gemini-3.5-flash-lite`。Google 计划于 12 月 15 日把 `gemini-4-argon` 转到 `gemini-4-carbon`。使用公开试用版 v0.3.0 时，请暂停用这些旧名称做官方同型号对照。可以继续做中转单测，或在核对中转与官方的型号后选用新名称。 [Google 迁移公告](https://aistudio.google.com/docs/changelog#12-01-2026)
+
 ## 1. 导入供应商
 
 打开桌面端，点左下角「添加或导入」。选 CC Switch 或 Codex++，点「一键读取供应商配置」。找到要测的中转，检查模型后点「导入目标」。如果没有找到配置文件，可以点「手动选择配置文件」。
