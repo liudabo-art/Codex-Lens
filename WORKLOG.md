@@ -1,5 +1,12 @@
 # 工作记录 / Work log
 
+## 2026-12-03 · 0.4.0 正式公开试用
+
+- 由 `liudabo-art` 提交并同步源码。包源码固定为 [077e3eb](https://github.com/liudabo-art/Codex-Lens/commit/077e3ebccedf1eea834456336dd12fdf67717a00)，发布分支和标签均已核对。发布审阅的源码白名单包含 169 个文件。
+- [原生构建](https://github.com/liudabo-art/Codex-Lens/actions/runs/47077766672)的五个目标及发布均通过。Apple Silicon 首次因 GitHub 托管构建机容量不足未取得执行资源，单独重试通过。保留了其余四个平台的成功检查。主分支和版本分支的合成检查通过。
+- [v0.4.0 实验性预发布](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.4.0)已于北京时间 21:14:49 公开，含 8 个安装／便携包和 `SHA256SUMS.txt`。下载校验清单，核对 8 个散列均吻合 GitHub 资产摘要。
+- 新版检查器可以通过公开 API 识别 v0.4.0 及发布说明。已安装 v0.4.0 时没有同版本通知。浏览器合成验收、Windows 便携构建和离线研究预算记录见 [验证记录](docs/VERIFICATION.md)。真实先导和检测准确率仍待单独验收。
+
 ## 2026-12-03 · 0.4.0 桌面更新检查与发布准备
 
 - 桌面启动后台查询固定 GitHub Release。新版本完整资产可用时显示发布说明，可前往下载或稍后处理。设置增加手动检查和可保存的启动检查开关。匿名 v2 报告继续独立。

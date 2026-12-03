@@ -9,7 +9,7 @@ English summary: Codex Lens supports dedicated GPT/Codex, Claude, DeepSeek and G
 ## 1. 接手时先确认版本
 
 - 开发主体是 **[liudabo-art/Codex-Lens](https://github.com/liudabo-art/Codex-Lens)**，独立于 Token 监视器主项目。
-- 本轮源码版本为 **0.4.0**，首批公开试用从 v0.3.0 起步。安装包源码版本以根目录 `VERSION` 为准，0.4.0 的发布状态以 GitHub 实际资产和验证记录为准。[VERSION](../VERSION) · [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases)
+- 当前公开试用包为 **0.4.0**，五平台构建和发布已完成。安装包从标签 `v0.4.0` 构建，GitHub 源码作者为 `liudabo-art`。新版检查自 0.4.0 可用。[Release](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.4.0) · [发布验证](VERIFICATION.md)
 - **0.3.0 已于北京时间 2026-11-15 12:43:39 公开为实验性预发布。** [五目标原生构建及发布](https://github.com/liudabo-art/Codex-Lens/actions/runs/43676237351)与[版本分支合成检查](https://github.com/liudabo-art/Codex-Lens/actions/runs/43676237353)通过；[Release](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.3.0)的 8 个安装／便携包、校验文件及标签来源已核对。后续交接文档提交与安装包源码分别管理，复现安装包请使用该标签。
 - 0.2.0 的标签、安装包及历史成绩保留。安装包版本、题集版本、匿名 API 版本分别管理，不能一并重标。
 

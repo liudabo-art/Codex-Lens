@@ -1,5 +1,11 @@
 # 验证记录 / Verification
 
+## 2026-12-03 0.4.0 GitHub Release
+
+- [发布源码](https://github.com/liudabo-art/Codex-Lens/commit/077e3ebccedf1eea834456336dd12fdf67717a00)和版本分支、标签指向同一提交，GitHub 作者为 `liudabo-art`。[原生构建](https://github.com/liudabo-art/Codex-Lens/actions/runs/47077766672)、[主分支合成检查](https://github.com/liudabo-art/Codex-Lens/actions/runs/47077766720)及[版本分支合成检查](https://github.com/liudabo-art/Codex-Lens/actions/runs/47077766766)全部通过。Apple Silicon 的首次任务因未取得 GitHub 托管构建机而取消，单独重试完成安装包。
+- [v0.4.0](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.4.0)于 **2026-12-03 21:14:49（Asia/Shanghai）** 公开为实验性预发布。核对 Windows x64、macOS Intel／Apple Silicon、Linux x64／ARM64 共 8 个非空资产的上传状态，以及 `SHA256SUMS.txt` 中的散列与 GitHub 资产摘要一致。
+- 上线后用运行时检查器读取公开元数据，确认较低版本可发现 v0.4.0 和说明，当前 v0.4.0 返回无新版。未进行真实模型调用或独立精度验证。
+
 ## 2026-12-03 0.4.0 本地发布验收
 
 - Windows／Python 3.13 全量合成测试 **414 项通过（204.330 秒）**，Node 前端 **29 项通过**，离线校准模拟通过。合成更新检查覆盖完整资产筛选、版本比较、HTTP 失败及偏好、回环授权、固定下载页和匿名数据边界。

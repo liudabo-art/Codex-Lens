@@ -4,7 +4,7 @@
 
 **你的 Claude 或 Codex 中转，今天的表现怎么样？** 用一套可复现的题目看看它答对了什么、哪里掉分。有官方 API Key 时，还可以和同型号直接对照。
 
-**[下载 Windows x64 / macOS / Linux 版](https://github.com/liudabo-art/Codex-Lens/releases)** · **[安装与升级](docs/INSTALLATION.md)** · **[先看一份示例报告](docs/EXAMPLE_REPORT.md)**
+**[下载 Windows x64 安装器](https://github.com/liudabo-art/Codex-Lens/releases/download/v0.4.0/Relay-Auditor-0.4.0-windows-x64-Setup.exe)** · **[v0.4.0 全部平台](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.4.0)** · **[安装与升级](docs/INSTALLATION.md)** · **[先看一份示例报告](docs/EXAMPLE_REPORT.md)**
 
 Try 10 reproducible questions on your Claude or Codex relay and see where it did well or lost points. An official API key lets you run the same questions on the matching official model. [English guide](README/README.md)
 
