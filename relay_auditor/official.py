@@ -9,6 +9,7 @@ from urllib.request import Request
 
 from .families import family_for
 from .models import model_choices
+from .model_lifecycle import lifecycle_issue
 from .protocol import model_name
 
 
@@ -80,8 +81,6 @@ _ALIASES = {
 
 _MISTRAL_PREFIXES = ('devstral-', 'magistral-', 'open-mistral-', 'open-mixtral-', 'pixtral-', 'mathstral-')
 _NON_TEXT_PREFIXES = ('gpt-image-', 'gpt-realtime-', 'gpt-oss-', 'grok-imagine-', 'grok-2-image')
-# https://api-docs.deepseek.com/quick_start/pricing/
-_DEEPSEEK_RETIRED = ('deepseek-v4-flash', 'deepseek-v4-flash-vision-exp')
 
 
 def _preset(preset_id):
@@ -90,11 +89,7 @@ def _preset(preset_id):
     return PRESETS[preset_id]
 
 
-def retired_model(preset_id, model):
-    return preset_id == 'deepseek' and model in _DEEPSEEK_RETIRED
-
-
-def official_model(preset_id, declared_model):
+def official_model(preset_id, declared_model, *, as_of=None):
     preset = _preset(preset_id)
     try:
         candidate = model_name(declared_model)
@@ -108,8 +103,9 @@ def official_model(preset_id, declared_model):
         family = 'mistral'
     if '/' not in candidate and family not in ('unknown', preset.family):
         raise ValueError('reference_provider_mismatch')
-    if retired_model(preset_id, candidate):
-        raise ValueError('reference_model_retired')
+    issue = lifecycle_issue(preset_id, candidate, as_of=as_of)
+    if issue:
+        raise ValueError(issue)
     if ('/' in candidate or family != preset.family or candidate.lower().startswith(_NON_TEXT_PREFIXES)
             or preset.discovery_path is None and candidate not in preset.catalog):
         raise ValueError('reference_model_mismatch')
@@ -119,6 +115,9 @@ def official_model(preset_id, declared_model):
 def restore_reference(preset_id, key, model, protocol):
     from .transport import Target
 
+    issue = lifecycle_issue(preset_id, model)
+    if issue:
+        raise ValueError(issue)
     return Target(_preset(preset_id).base_url, key, model, protocol, role='reference', official_preset=preset_id)
 
 
@@ -222,7 +221,7 @@ def _model_page(preset_id, body):
 
 
 def list_models(target, opener):
-    from .adapters import headers as native_headers, read
+    from .adapters import _open_response, _read_body, headers as native_headers
     from .transport import EndpointError
 
     preset_id = target.official_preset
@@ -243,8 +242,8 @@ def list_models(target, opener):
     try:
         for _ in range(MAX_MODEL_PAGES):
             request = Request(url + ('?' + urlencode(params) if params else ''), headers=request_headers, method='GET')
-            raw, _ = read(request, opener, 15)
-            rows, cursor = _model_page(preset_id, json.loads(raw))
+            with _open_response(request, opener, 15) as response:
+                rows, cursor = _model_page(preset_id, json.loads(_read_body(response)))
             if not isinstance(rows, list):
                 raise ValueError('invalid_models')
             result.update(dict.fromkeys(model_choices(rows)))

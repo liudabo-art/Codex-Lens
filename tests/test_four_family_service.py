@@ -14,7 +14,7 @@ FAMILIES = (
     ('gpt-6.1-sol','responses','exam-v2'),
     ('claude-sonnet-4-6','anthropic','claude-exam-v1'),
     ('deepseek-flash','deepseek','exam-v2'),
-    ('gemini-2.5-flash','gemini','gemini-exam-v1'),
+    ('gemini-4-neon','gemini','gemini-exam-v1'),
 )
 
 class FourFamilyServiceTests(unittest.TestCase):

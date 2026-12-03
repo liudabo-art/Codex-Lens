@@ -19,6 +19,7 @@ def make_server(service, *, desktop=None):
     assets = Path(__file__).with_name('web')
     observers = []
     feedback_context = feedback_environment()
+    updates = getattr(desktop, 'updates', None)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -55,8 +56,9 @@ def make_server(service, *, desktop=None):
                 return self.reply(403, {'ok': False})
             route = self.path[len(session_path):]
             if route == 'state':
+                desktop_state = {'desktop_updates': updates.snapshot()} if updates is not None else {}
                 return self.reply(200, service.ui_snapshot() | {'desktop': desktop is not None,
-                                                                'feedback_environment': feedback_context})
+                                                                'feedback_environment': feedback_context} | desktop_state)
             if route == 'assessment':
                 return self.reply(200, service.snapshot())
             if route == 'usage':
@@ -91,6 +93,10 @@ def make_server(service, *, desktop=None):
                 if not isinstance(body, dict):
                     raise ValueError('invalid_body')
                 route = self.path[len(session_path):]
+                if route == 'desktop-updates':
+                    if updates is None:
+                        return self.reply(404, {'ok': False})
+                    return self.reply(200, updates.dispatch(body))
                 if route.startswith('desktop/'):
                     if desktop is None:
                         return self.reply(404, {'ok': False})
@@ -114,7 +120,8 @@ def make_server(service, *, desktop=None):
                 if route=='estimate':
                     return self.reply(200, {'ok': True, **service.estimate(
                         body['source_alias'], body.get('mode', 'quality'), body.get('samples'), body.get('prices'),
-                        comparison=body.get('comparison'))})
+                        comparison=body.get('comparison'), review_of=body.get('review_of'),
+                        review_output_limit=body.get('review_output_limit'))})
                 if route=='cancel':
                     service.cancel(body.get('job_id')); return self.reply(200,{'ok':True})
                 if route == 'target_options':
@@ -191,7 +198,8 @@ def make_server(service, *, desktop=None):
                     if samples is not None and (type(samples) is not int or not 1 <= samples <= 200):
                         raise ValueError('invalid_samples')
                     job_id=service.submit(body['source_alias'],mode,samples,expected_requests=body.get('expected_requests'),
-                                          review_of=body.get('review_of'),exam_plan_id=body.get('exam_plan_id'))
+                                          review_of=body.get('review_of'),exam_plan_id=body.get('exam_plan_id'),
+                                          review_plan_id=body.get('review_plan_id'))
                     return self.reply(200,{'ok':True,'job_id':job_id})
                 elif route == 'budget':
                     service.store.set_limits(body['request_limit'], body['token_limit'])

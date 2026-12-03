@@ -6,6 +6,7 @@ from pathlib import Path
 
 from relay_auditor.controller import Cancelled, Service
 from relay_auditor.exam import EXAM_FAMILIES, EXAM_MAX_PROMPT_BYTES, EXAM_SIZES, EXAM_TASKS, exam_cases, run_exam
+from relay_auditor.reports import explain
 from relay_auditor.storage import BudgetExceeded, Store
 from relay_auditor.transport import Completion, EndpointError
 
@@ -220,6 +221,26 @@ class ExamExecutionTests(unittest.TestCase):
         self.assertFalse(self.result['exam']['submitted'])
         self.assertEqual((side['completed'], side['retry_requests'], len(self.calls)), (0, 0, 1))
         self.assertEqual(self.store.budget()['held_requests'], 0)
+
+    def test_provider_failures_keep_their_category_on_unsubmitted_exam(self):
+        failures = {'response_refused': '服务拒答', 'service_fallback': '模型回退',
+                    'malformed_tool_call': '工具调用格式不符'}
+        for code, label in failures.items():
+            with self.subTest(code=code):
+                self.result = {'mode': 'capability_exam'}
+                self.calls.clear()
+                self.outcome = lambda role, case, attempt, index: Completion(
+                    '', complete=False, issue=code) if role == 'reference' else None
+                with self.assertRaisesRegex(EndpointError, code):
+                    self.run_paper(paired=True)
+                self.assertEqual((self.result['failure_source'], self.result['failure_question']), ('reference', 1))
+                self.result.update(status='unavailable', error_code=code)
+                brief = explain(self.result)
+                self.assertEqual(brief['headline'], '能力考试未交卷')
+                self.assertIn(label, brief['diagnostics'][0])
+                self.assertIn('官方参考', brief['diagnostics'][0])
+                self.assertEqual(brief['score_tiles'], [])
+                self.assertEqual(self.store.budget()['held_requests'], 0)
 
     def test_preflight_requires_enough_budget_for_the_retries(self):
         self.result = {}

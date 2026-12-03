@@ -11,7 +11,7 @@ from types import MappingProxyType
 from .families import family_for
 
 
-CAPABILITIES_VERSION = 'four-family-text-parameters-2026-11-14-v1'
+CAPABILITIES_VERSION = 'four-family-text-parameters-2026-12-03-v1'
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,9 @@ _add(('gpt-5.5', 'gpt-5.5-2026-04-23'), ('none', *_XHIGH))
 _add(('gpt-5.6-sol', 'gpt-5.6', 'gpt5.6sol', 'gpt-5.6-terra', 'gpt-5.6-luna',
       'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna'), ('none', *_MAX))
 _add(('gpt-6-astra', 'gpt-6.1-sol'), _MAX, temperature='unsupported')
+# https://developers.openai.com/api/docs/guides/deployment-checklist#set-up-reasoningeffort
+_add(('gpt-6.2-astra', 'gpt-6.2-sol'), _MAX, default=None, temperature='unsupported')
+_add(('chat-latest',), (), default=None, temperature='unsupported')
 _add(('gpt-5.2-codex', 'gpt-5.3-codex'), _XHIGH, temperature='unsupported', wires=('responses',))
 _add(('gpt-5.2-pro', 'gpt-5.2-pro-2025-12-11', 'gpt-5.4-pro', 'gpt-5.4-pro-2026-03-05',
       'gpt-5.5-pro', 'gpt-5.5-pro-2026-04-23'), ('medium', 'high', 'xhigh'),
@@ -76,11 +79,16 @@ _add(('claude-opus-4-5', 'claude-opus-4-5-20251101'), ('none', *_LOW_HIGH), defa
      temperature='off_only', wires=('anthropic',), thinking='manual')
 _add(('claude-opus-4-6', 'claude-sonnet-4-6'), ('none', *_LOW_HIGH, 'max'), default=None,
      temperature='off_only', wires=('anthropic',), thinking='adaptive')
-_add(('claude-opus-4-7', 'claude-opus-4-8', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-5-5'),
+_add(('claude-opus-4-7', 'claude-opus-4-8', 'claude-opus-5', 'claude-sonnet-5'),
      ('none', *_MAX), default=None, temperature='fixed_one', wires=('anthropic',), thinking='adaptive')
-_add(('claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5', 'claude-fable-5-1', 'claude-fable-5-2',
+# These models already think by default. Sonnet 5.5's between_tools mode has
+# no equivalent in the effort-only control, so we don't expose it as none.
+_add(('claude-opus-5-5',), _MAX, default='medium', temperature='fixed_one', wires=('anthropic',))
+_add(('claude-sonnet-5-5', 'claude-fable-5', 'claude-fable-5-1', 'claude-fable-5-2',
       'claude-mythos-5', 'claude-mythos-5-1', 'claude-mythos-5-2'),
-     _MAX, default=None, temperature='fixed_one', wires=('anthropic',), thinking='adaptive')
+     _MAX, default='high', temperature='fixed_one', wires=('anthropic',))
+_add(('claude-haiku-5-5',), ('none', *_MAX), default='medium', temperature='unsupported',
+     wires=('anthropic',))
 
 # https://api-docs.deepseek.com/quick_start/pricing/
 # https://api-docs.deepseek.com/api/create-chat-completion/
@@ -112,7 +120,8 @@ _add(('gemini-3.6-flash', 'gemini-3.5-flash-lite'), ('minimal', *_LOW_HIGH),
      default=None, temperature='unsupported', wires=('gemini',), thinking='level')
 _add(('gemini-3.8-flash', 'gemini-4-carbon', 'gemini-4-argon'), _LOW_HIGH,
      default=None, temperature='unsupported', wires=('gemini',), thinking='level')
-_add(('gemini-4-hydrogen',), _XHIGH, default='high', temperature='unsupported',
+# https://aistudio.google.com/docs/whats-new-gemini-4-neon
+_add(('gemini-4-hydrogen', 'gemini-4-neon'), _XHIGH, default='high', temperature='unsupported',
      wires=('gemini',), thinking='level')
 # The native API resource form is an exact documented alias; no suffix/family
 # matching is used. Include it in the public catalog for UI/backend agreement.
@@ -128,6 +137,11 @@ def allowed_reasoning_efforts(model, wire):
     """Reviewed explicit effort choices. The model-default choice is separate."""
     entry = _MODELS.get(model)
     return entry.efforts if entry and wire in entry.wires else ()
+
+
+def reviewed_model(model, wire=None):
+    entry = _MODELS.get(model) if isinstance(model, str) else None
+    return bool(entry and (wire is None or wire in entry.wires))
 
 
 def reasoning_catalog():

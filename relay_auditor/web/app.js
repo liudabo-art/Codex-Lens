@@ -22,7 +22,8 @@
     basic_observation:'基础观察',matched_official_comparison:'同期官方对照',historical_reference:'历史参考',legacy_unverified:'旧版未验证',
     no_reference:'无匹配参考', assessment:'模型检测', identity_uncalibrated:'已取样，待校准',
     not_tested:'暂无型号对照', official_direct:'官方直连', capability_exam:'能力考试',
-    exam_changed:'考试设置已变化，请重新确认', exam_unsupported:'此目标暂不支持能力考试'};
+    exam_changed:'考试设置已变化，请重新确认', exam_unsupported:'此目标暂不支持能力考试',
+    assessment_changed:'对照或预算设置已变化，请重新预览', reference_unavailable:'官方对照已失效'};
   const examMode = 'capability_exam';
   const examPapers = {120:'标准卷（120 题）',180:'加长卷（180 题）'};
   const sideNames = {reference:'官方参考', official_api:'官方直连', relay:'中转'};
@@ -48,7 +49,8 @@
     reference_provider_mismatch:'所选官方供应商与中转声明的模型家族不匹配。',
     reference_model_mismatch:'在所选官方入口未找到同型号，请检查中转声明及官方 Key 权限。',
     reference_model_unavailable:'该官方 Key 或站点当前无法使用这个型号，请检查型号权限。',
-    reference_model_retired:'官方已停用此版本，旧型号 ID 现指向另一版本。可继续单测中转。',
+    reference_model_retired:'官方已停用该型号。可继续单测中转。',
+    reference_model_rerouted:'官方已将该请求型号转到另一模型，请重新选择参考。',
     reference_settings_mismatch:'两边的推理或请求设置不可比，请调整检测设置。',
     reference_changed:'目标设置已变化，请重新打开对照面板后再匹配。',
     target_not_found:'检测目标已移除，请刷新目标列表。',
@@ -58,6 +60,17 @@
     models_unavailable:'官方模型目录暂时无法查询，请稍后重试。'
   };
   function presetLabel(presets, id) { return presets.find(preset => preset.id === id)?.label || '官方'; }
+  function lifecycleNotice(event) {
+    if (!event) return '';
+    const from = '官方公告 · ' + event.effective_on + '（UTC）';
+    if (event.state === 'rolling_alias') return `${from}更新滚动型号。中转版本需结合本轮响应核对。`;
+    if (event.state === 'published_revision') return `${from}发布版本 ${event.revision}。中转实际版本需核对。`;
+    if (event.state === 'rerouted' || event.state === 'retired') {
+      const what = event.state === 'rerouted' ? '转到 ' + event.replacement : '退役';
+      return `${from}${event.effective ? '起' : '计划'}${what}。请核对官方对照。`;
+    }
+    return '';
+  }
   function referenceSummary(target, presets) {
     const plan = target.assessment_plan || {};
     const model = target.reference_model;
@@ -91,7 +104,9 @@
     const initial = result.review_source_deleted ? '初筛记录已删除。'
       : source?.paired_result?.valid_pairs ? '初筛 ' + scores(source.paired_result) : '';
     const review = result.paired_result;
-    return initial + (review?.valid_pairs ? '新题复核 ' + scores(review) : '新题复核暂未获得可比较的答题结果。');
+    const changed = source?.protocol_id && result.protocol_id && source.protocol_id !== result.protocol_id
+      ? '复核使用了新的请求设置，两轮成绩仅供分别查看。' : '';
+    return initial + (review?.valid_pairs ? '新题复核 ' + scores(review) : '新题复核暂未获得可比较的答题结果。') + changed;
   }
   function selectedTarget(targets, targetId) {
     return targets.find(target => target.target_id === targetId) || targets[0] || null;
@@ -99,10 +114,10 @@
   function reportView(brief) {
     const value = brief || {};
     const view = {};
-    for (const key of ['headline','observed','comparison','reference_note','identity','evaluated_at','next_step','limitations'])
+    for (const key of ['headline','observed','comparison','reference_note','identity','evaluated_at','next_step','limitations','comparison_boundary'])
       view[key] = typeof value[key] === 'string' ? value[key] : '';
     view.headline ||= '等待检测';
-    for (const key of ['coverage','diagnostics','format_notes','task_summary','task_details','details'])
+    for (const key of ['coverage','diagnostics','format_notes','task_summary','task_details','details','comparison_context'])
       view[key] = Array.isArray(value[key]) ? value[key].filter(item => typeof item === 'string') : [];
     view.score_tiles = Array.isArray(value.score_tiles) ? value.score_tiles.filter(item =>
       typeof item?.label === 'string' && typeof item?.score === 'string') : [];
@@ -165,8 +180,15 @@
     });
   }
   function exportSnapshot(data) {
-    const {display_names, model_choices, reasoning_catalog, catalog_models, catalog_reasoning, catalog_wires, desktop, vault_available, settings_status, report_cards, history_reports, official_presets, feedback_environment, ...snapshot} = data;
+    const {display_names, model_choices, reasoning_catalog, catalog_models, catalog_reasoning, catalog_wires, desktop, vault_available, settings_status, report_cards, history_reports, official_presets, feedback_environment, model_lifecycles, extended_review_outputs, desktop_updates, ...snapshot} = data;
     return snapshot;
+  }
+  function updateOffer(data, shown, blocked, manual) {
+    const update = data?.desktop && data.desktop_updates;
+    if (blocked || update?.status !== 'available') return null;
+    const release = update.release;
+    if (typeof release?.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(release.version)) return null;
+    return manual || (update.automatic && !shown.has(release.version)) ? release : null;
   }
   const feedbackCodes = `catalog_not_found unsupported_schema source_unavailable dialog_busy models_unavailable
     authentication_failed network_error invalid_response redirect_blocked rate_limited http_error remote_error
@@ -175,7 +197,7 @@
     reference_provider_mismatch budget_exhausted assessment_changed exam_changed exam_unsupported invalid_samples
     batch_budget_is_reserved reference_model_unavailable reference_model_retired output_limit stream_interrupted
     empty_answer response_filtered incomplete_output answer_format recovered_format invalid_synthetic_case
-    local_error request_failed`.split(/\s+/);
+    local_error request_failed reference_model_rerouted response_refused service_fallback malformed_tool_call`.split(/\s+/);
   const feedbackStages = ['local_service', 'import_configuration', 'import_target', 'model_catalog',
     'assessment_setup', 'assessment_run', 'exam_setup', 'exam_run'];
   const feedbackSuites = `assessment-v1 assessment-v2 assessment-v3 assessment-v4 exam-v1 exam-v2
@@ -295,6 +317,8 @@
   exported.pruneDeletedHistory = pruneDeletedHistory;
   exported.reasoningOptions = reasoningOptions;
   exported.feedbackSummary = feedbackSummary;
+  exported.lifecycleNotice = lifecycleNotice;
+  exported.updateOffer = updateOffer;
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
   const $ = id => document.getElementById(id);
@@ -324,6 +348,8 @@
       });
     }
     text(container, 'p', view.reference_note || view.comparison, 'report-comparison-summary');
+    view.comparison_context.forEach(line => text(container, 'p', line, 'report-coverage'));
+    text(container, 'p', view.comparison_boundary, 'report-boundary');
     view.coverage.forEach(line => text(container, 'p', line, 'report-coverage'));
     if (view.diagnostics.length) {
       const list = document.createElement('ul'); list.className = 'diagnostics'; container.append(list);
@@ -434,6 +460,9 @@
     exam_unsupported:'当前目标不支持能力考试。请检查是否为 GPT / Codex、Claude、DeepSeek 或 Gemini 中转。',
     invalid_samples:'请选择 120 题标准卷或 180 题加长卷。',
     batch_budget_is_reserved:'其他任务已预留预算。请提高额度或等待任务结束。'};
+  errors.unsupported_review_output_limit = '该型号或协议暂不支持此复核输出上限。';
+  errors.reference_model_rerouted = referenceErrors.reference_model_rerouted;
+  errors.reference_model_retired = referenceErrors.reference_model_retired;
   async function action(route, data, success) {
     try { const result = await post(route, data); message(result.cancelled ? '已取消选择，配置保持不变。' : success || '已更新'); await poll(); return result; }
     catch (error) {
@@ -517,6 +546,7 @@
           <div class="model-field"></div>
           <div class="match-field"><span class="toolbar-label">官方匹配</span><span class="match-hint"></span></div>
           <p class="plan-hint muted" role="status"></p>
+          <p class="lifecycle-hint muted" role="status" hidden></p>
           <div class="start-actions"><button class="primary start-assessment">开始检测</button><button type="button" class="start-exam" hidden>能力考试</button></div>
         </div>
         <div class="target-top">
@@ -532,7 +562,7 @@
       <section class="report-summary" aria-label="检测结论">
         <div class="shared-report"></div>
         <p class="review-context"></p>
-        <div class="actions review-actions" hidden><button type="button" class="review-assessment">用新题复核</button><span class="muted">先查看额外请求量，再决定是否开始。</span></div>
+        <div class="actions review-actions" hidden><button type="button" class="review-assessment">预览 40 对新题的复核预算</button></div>
       </section>` +
       '<details class="credentialSettings"><summary>管理目标 Key</summary><form class="credentialForm" autocomplete="off"><div class="form-grid"><label>目标 API Key<input name="api_key" type="password" autocomplete="off" required></label></div><label class="checkbox"><input name="save_credentials" type="checkbox">存入系统凭据库</label><button type="submit">保存目标 Key</button><p class="muted">锁定时，填入 Key 后可直接点「开始检测」。勾选保存后，下次启动会自动解锁。</p></form></details>' +
       '<details class="target-advanced"><summary>检测设置与专项测试</summary><div class="settings-fields"></div><div class="controls"><label class="checkbox"><input class="enabled" type="checkbox">开启周期检测</label><div class="control-pair"><label>检测间隔<input class="interval" type="number" min="0.001" step="any" value="15"></label><label>单位<select class="unit"><option value="minutes">分钟</option><option value="seconds">秒</option><option value="hours">小时</option></select></label></div><label class="checkbox"><input class="activeOnly" type="checkbox" checked>仅使用时检测</label><button class="saveControl">保存设置</button></div>' +
@@ -781,8 +811,13 @@
       const presets = data.official_presets || [];
       const matched = plan.reference_state === 'reference_matched' && target.reference_preset && target.reference_model;
       card.querySelector('.match-hint').textContent = matched
-        ? presetLabel(presets, target.reference_preset) + ' · ' + target.reference_model
+        ? presetLabel(presets, target.reference_preset) + ' · ' + target.reference_model +
+          (r?.paired_result?.valid_pairs || r?.exam?.submitted ? ' · 有本轮对照结果' : ' · 目录匹配，待生成验证')
         : referenceSummary(target, presets);
+      const lifecycle = data.model_lifecycles?.[target.source_alias];
+      const lifecycleHint = card.querySelector('.lifecycle-hint');
+      lifecycleHint.textContent = lifecycleNotice(lifecycle?.reference || lifecycle?.relay);
+      lifecycleHint.hidden = !lifecycleHint.textContent;
       card.querySelector('.plan-hint').textContent = '预计 ' + requestSummary(plan);
       const referenceButton = card.querySelector('.open-reference');
       referenceButton.hidden = official;
@@ -810,7 +845,9 @@
         const finishedJob = (data.jobs || []).find(item => item.job_id === feedback.dataset.jobId);
         delete feedback.dataset.running;
         delete feedback.dataset.jobId;
-        if (finishedJob?.mode === examMode && finishedJob.job_id !== r?.job_id) {
+        if (finishedJob?.state === 'reference_unavailable') {
+          feedback.textContent = referenceErrors[finishedJob.error_code] || '官方参考已失效，请重新匹配后再开始。';
+        } else if (finishedJob?.mode === examMode && finishedJob.job_id !== r?.job_id) {
           feedback.textContent = `能力考试 · ${label(finishedJob.state)}`;
         } else {
           feedback.textContent = r?.mode === examMode || r?.failure_source ? brief?.headline || '本轮检测已中止。' : '本轮检测已结束，请查看下方结果。';
@@ -923,6 +960,7 @@
       });
       if (!dialog.open) dialog.showModal();
     }
+    renderDesktopUpdates(data);
   }
   function renderHistory(data) {
     const rows = $('historyRows'); rows.replaceChildren();
@@ -940,6 +978,12 @@
     data.history.forEach((result, index) => {
       const entry = historyEntry(data, index);
       if (historyMatches(result, filter)) {
+        if (entry?.report.comparison_boundary) {
+          const boundary = document.createElement('tr'); boundary.className = 'history-boundary';
+          const description = document.createElement('td'); description.colSpan = 8;
+          description.textContent = entry.report.comparison_boundary;
+          boundary.append(description); rows.append(boundary);
+        }
         const row = document.createElement('tr');
         const pickCell = document.createElement('td');
         const pick = document.createElement('input'); pick.type = 'checkbox';
@@ -1074,6 +1118,78 @@
     if (pollRequest) await pollRequest;
     await poll();
   }
+
+  const desktopUpdateDialog = $('desktopUpdateDialog');
+  const updatesShown = new Set();
+  let manualUpdateCheck = false;
+  let updateCommand = null;
+  let displayedUpdateVersion = null;
+
+  function renderDesktopUpdates(data) {
+    const update = data?.desktop && data.desktop_updates;
+    $('desktopUpdateSettings').hidden = !update;
+    if (!update) return;
+    const version = update.current_version ? '当前版本 v' + update.current_version : '当前版本未知';
+    const labels = {
+      checking:'正在检查…',
+      current:'已是最新版本',
+      available:'有可用更新',
+      unavailable:'暂时无法检查更新，请稍后重试'
+    };
+    const status = [version, labels[update.status]].filter(Boolean).join(' · ');
+    const statusField = $('desktopUpdateStatus');
+    if (statusField.textContent !== status) statusField.textContent = status;
+    if (updateCommand !== 'settings') $('desktopUpdateAutomatic').checked = update.automatic === true;
+    $('desktopUpdateAutomatic').disabled = Boolean(updateCommand);
+    $('desktopCheckUpdate').disabled = Boolean(updateCommand || update.status === 'checking');
+    const offer = updateOffer(data, updatesShown,
+      updateCommand || document.querySelector('dialog[open]'), manualUpdateCheck);
+    if (offer) {
+      displayedUpdateVersion = offer.version;
+      $('desktopUpdateVersion').textContent = `${version} · 新版本 v${offer.version}，现在更新吗？`;
+      $('desktopUpdateNotes').textContent = offer.notes || '此版本没有附加发布说明。';
+      $('desktopUpdateFeedback').textContent = '';
+      desktopUpdateDialog.showModal();
+      updatesShown.add(offer.version);
+      manualUpdateCheck = false;
+    } else if (!updateCommand && ['current', 'unavailable'].includes(update.status)) {
+      manualUpdateCheck = false;
+    }
+  }
+
+  async function sendUpdateCommand(request) {
+    if (updateCommand || !state?.desktop_updates) return;
+    updateCommand = request.action;
+    const download = request.action === 'download';
+    const dialogFeedback = $('desktopUpdateFeedback');
+    $('desktopUpdateDownload').disabled = $('desktopUpdateLater').disabled = download;
+    if (download) dialogFeedback.textContent = '';
+    renderDesktopUpdates(state);
+    try {
+      await post('desktop-updates', request);
+      if (request.action === 'check') manualUpdateCheck = true;
+      if (download) desktopUpdateDialog.close();
+      await refreshState();
+    } catch (_) {
+      if (download) dialogFeedback.textContent = '无法打开这次更新的发布页，请稍后重新检查。';
+      else message('更新设置或检查未完成，请稍后重试。', true);
+    } finally {
+      updateCommand = null;
+      $('desktopUpdateDownload').disabled = $('desktopUpdateLater').disabled = false;
+      renderDesktopUpdates(state);
+    }
+  }
+
+  $('desktopCheckUpdate').addEventListener('click', () => sendUpdateCommand({action:'check'}));
+  $('desktopUpdateAutomatic').addEventListener('change', event =>
+    sendUpdateCommand({action:'settings',automatic:event.target.checked}));
+  $('desktopUpdateLater').addEventListener('click', () => desktopUpdateDialog.close());
+  $('desktopUpdateDownload').addEventListener('click', () =>
+    sendUpdateCommand({action:'download',version:displayedUpdateVersion}));
+  desktopUpdateDialog.addEventListener('cancel', event => {
+    if (updateCommand === 'download') event.preventDefault();
+  });
+
   const referenceDialog = $('referenceDialog'), referenceForm = $('referenceForm');
   const deleteDialog = $('deleteDialog'), confirmDelete = $('confirmDelete');
   function openReference(targetId) {
@@ -1351,6 +1467,8 @@
   function openAudit(alias, mode, reviewOf=null) {
     audit = {source_alias:alias, mode};
     if (reviewOf) audit.review_of = reviewOf;
+    $('reviewExtendedField').hidden = !(reviewOf && state?.extended_review_outputs?.[alias]);
+    $('reviewExtendedLimit').checked = false;
     $('auditTitle').textContent = reviewOf ? '用新题复核' : names[mode];
     $('auditDescription').textContent = reviewOf ? '初筛观察到中转答对数较少。复核将重新生成一批题，由中转和当前官方参考各作答一次。'
       : {assessment:'增加题目数量；匹配的官方参考会自动参加同题对照。',context:'按提示字符长度测试多跳检索。',reasoning:'同一批题比较 low / high 档位。',baseline:'登记实验指纹，7 天后不再自动比较。',identity_audit:'交错采集官方与中转响应，比较行为分布。'}[mode];
@@ -1379,9 +1497,13 @@
     const prices={};
     [['inputPrice','input_price'],['outputPrice','output_price'],['referenceInputPrice','reference_input_price'],['referenceOutputPrice','reference_output_price']].forEach(([id,key])=>{if($(id).value!=='')prices[key]=Number($(id).value);});
     try {
-      const result=await post('estimate',{...audit,samples:n,prices}); if(sequence!==estimateSequence) return;
+      const limit = $('reviewExtendedLimit').checked ? 32768 : null;
+      const result=await post('estimate',{...audit,samples:n,prices,review_output_limit:limit}); if(sequence!==estimateSequence) return;
       const status = audit.review_of && result.status === 'budget_exhausted' ? '当前每日预算不足以复核。' : errors[result.status];
       $('auditEstimate').textContent=`${result.max_retry_requests ? '基础' : '最多'} ${requestSummary(result)} · 预留估算 ${formatCount(result.estimated_tokens)} token · 费用 ${result.estimated_cost==null ? '未知' : '$'+result.estimated_cost.toFixed(4)}。`+(status ? ' ' + status : '');
+      if (audit.review_of) {
+        $('auditEstimate').textContent += ` 双方每请求上限：中转 ${formatCount(result.max_output_tokens)}，官方 ${formatCount(result.reference_max_output_tokens)} token。重试由剩余预算限制。`;
+      }
       if (audit.review_of && !result.matched_reference) {
         $('auditEstimate').textContent = '同型号官方参考当前不可用。请先恢复对照条件。';
         return;
@@ -1397,16 +1519,19 @@
         $('auditEstimate').textContent += ' ' + blockedReviewBudget.text;
         $('reviewBudgetShortcut').hidden=false;
       }
-      if (result.status === 'ok') approvedEstimate = {samples:n, requests:result.required_requests};
+      if (result.status === 'ok' && (!audit.review_of || result.review_plan_id)) {
+        approvedEstimate = {samples:n, requests:result.required_requests, reviewPlanId:result.review_plan_id, limit};
+      }
       $('confirmAudit').disabled=!approvedEstimate;
-    } catch (_) {
+    } catch (error) {
       if(sequence===estimateSequence) {
-        $('auditEstimate').textContent='无法估算，请检查样本数和目标状态。';
+        $('auditEstimate').textContent=errors[error.message] || '无法估算，请检查样本数和目标状态。';
         $('retryEstimate').hidden=false;
       }
     }
   }
   $('auditSamples').addEventListener('input', updateEstimate);
+  $('reviewExtendedLimit').addEventListener('change', updateEstimate);
   $('retryEstimate').addEventListener('click', updateEstimate);
   $('reviewBudgetShortcut').addEventListener('click', () => {
     if (!blockedReviewBudget) return;
@@ -1433,11 +1558,14 @@
     event.preventDefault();
     const n = Number($('auditSamples').value);
     if (auditSubmitting || !audit || !approvedEstimate || n !== approvedEstimate.samples) return;
+    if (($('reviewExtendedLimit').checked ? 32768 : null) !== approvedEstimate.limit) return;
     const request = {...audit, samples:n};
     if (audit.mode === 'assessment') request.expected_requests = approvedEstimate.requests;
+    if (audit.review_of) request.review_plan_id = approvedEstimate.reviewPlanId;
     auditSubmitting = true;
     $('confirmAudit').disabled = $('cancelAudit').disabled = true;
     $('auditSamples').disabled = true;
+    $('reviewExtendedLimit').disabled = true;
     try {
       await post('run', request);
       $('auditDialog').close();
@@ -1451,6 +1579,7 @@
       auditSubmitting = false;
       $('cancelAudit').disabled = false;
       $('auditSamples').disabled = false;
+      $('reviewExtendedLimit').disabled = false;
     }
   });
   $('notifications').addEventListener('click', async () => {

@@ -2,14 +2,14 @@
 
 2026-12-03 开始首批用户试用。招募目标、每周四项指标、按种子复现和月底发布节奏见 [试用与反馈记录](TRIAL_PROGRESS.md)。技术校准与用户试用各有独立验收。
 
-更新日期：**2026-11-15**。本页是接手工作的起点；逐次完成记录见 [WORKLOG](../WORKLOG.md)，实际检查见 [VERIFICATION](VERIFICATION.md)，用户可见变化见 [CHANGELOG](../CHANGELOG.md)。修改前先读 [AGENTS](../AGENTS.md) 与 [SECURITY](../SECURITY.md)。
+更新日期：**2026-12-03**。本页是接手工作的起点；逐次完成记录见 [WORKLOG](../WORKLOG.md)，实际检查见 [VERIFICATION](VERIFICATION.md)，用户可见变化见 [CHANGELOG](../CHANGELOG.md)。修改前先读 [AGENTS](../AGENTS.md) 与 [SECURITY](../SECURITY.md)。
 
-English summary: the 0.3.0 software baseline supports dedicated GPT/Codex, Claude, DeepSeek and Gemini exams. Software checks and research evidence tooling are complete; real model calibration still requires authorized official access and budgets. OpenAI and Anthropic are co-P0. This independent repository will integrate with Token Usage Monitor through the anonymous v2 contract. Verify publication independently; a local commit is not a published Release.
+English summary: Codex Lens supports dedicated GPT/Codex, Claude, DeepSeek and Gemini exams. The 0.4.0 source adds model lifecycle checks, shared comparison reports and desktop update notifications. Real model calibration still requires authorized official access and budgets, with OpenAI and Anthropic as co-P0. This independent repository will integrate with Token Usage Monitor through the anonymous v2 contract. Publication and downloadable assets are recorded by GitHub Releases.
 
 ## 1. 接手时先确认版本
 
 - 开发主体是 **[liudabo-art/Codex-Lens](https://github.com/liudabo-art/Codex-Lens)**，独立于 Token 监视器主项目。
-- 当前开发候选为 **0.4.0**，首批公开试用使用 v0.3.0。安装包源码版本以根目录 `VERSION` 为准。v0.3.0 发布源码由 `liudabo-art` 提交。 [VERSION](../VERSION) · [`5038acb`](https://github.com/liudabo-art/Codex-Lens/commit/5038acb62bb1137b5a99c0d48171baacd8193030)
+- 本轮源码版本为 **0.4.0**，首批公开试用从 v0.3.0 起步。安装包源码版本以根目录 `VERSION` 为准，0.4.0 的发布状态以 GitHub 实际资产和验证记录为准。[VERSION](../VERSION) · [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases)
 - **0.3.0 已于北京时间 2026-11-15 12:43:39 公开为实验性预发布。** [五目标原生构建及发布](https://github.com/liudabo-art/Codex-Lens/actions/runs/43676237351)与[版本分支合成检查](https://github.com/liudabo-art/Codex-Lens/actions/runs/43676237353)通过；[Release](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.3.0)的 8 个安装／便携包、校验文件及标签来源已核对。后续交接文档提交与安装包源码分别管理，复现安装包请使用该标签。
 - 0.2.0 的标签、安装包及历史成绩保留。安装包版本、题集版本、匿名 API 版本分别管理，不能一并重标。
 
@@ -23,7 +23,7 @@ English summary: the 0.3.0 software baseline supports dedicated GPT/Codex, Claud
 | M3 研究工具 | 已完成离线预览、冻结条件校验、逐题身份核验、模板诊断、双侧成绩计数和失败证据。 | 无官方 Key，尚未开始真实先导和跨日期验证。 |
 | 跨平台交付 | 五个原生目标、包／worker／资源与安装冒烟通过，8 个包及校验清单已公开。 | 完整原生 GUI 人工验收另行记录，不能由打包成功代替。 |
 
-最新发布前回归为 **385 项 Python、25 项前端检查通过**，均使用合成数据；命令、日期、范围与限制见 [验证记录](VERIFICATION.md)。这些数量不代表模型准确率。
+0.4.0 已完成已知型号生命周期检查、报告条件分段、新题复核预算确认和桌面更新提示。发布前回归为 **414 项 Python、29 项前端检查通过**，均使用合成数据。接手先核对试用反馈和 [验证记录](VERIFICATION.md)，再按[研究方案](CALIBRATION_PILOT_PLAN.md)准备 OpenAI／Anthropic 先导。取得真实证据后决定进阶卷选题。
 
 优先级保持 **OpenAI GPT/Codex 与 Anthropic Claude 并列 P0；DeepSeek 与 Google Gemini 为 P1**。其他厂商保留已有兼容、配置与历史，本阶段不新增专用题集。当前只覆盖文本、代码与推理；原生工具调用、多模态和完整 Agent 评测后置。[支持矩阵](FOUR_FAMILY_DETECTION.md)
 
@@ -35,9 +35,11 @@ English summary: the 0.3.0 software baseline supports dedicated GPT/Codex, Claud
 | 出题、答案与评分 | [exam_generators.py](../relay_auditor/exam_generators.py)、[native_exam_generators.py](../relay_auditor/native_exam_generators.py)、[grading.py](../relay_auditor/grading.py) |
 | 完卷、失败侧重试与取消 | [exam.py](../relay_auditor/exam.py)、[controller.py](../relay_auditor/controller.py) |
 | 型号／参数、官方匹配和传输 | [model_capabilities.py](../relay_auditor/model_capabilities.py)、[official.py](../relay_auditor/official.py)、[adapters.py](../relay_auditor/adapters.py)、[transport.py](../relay_auditor/transport.py) |
+| 已知版本边界与上报证据 | [model_lifecycle.py](../relay_auditor/model_lifecycle.py)、[model_evidence.py](../relay_auditor/model_evidence.py)、[comparison_evidence.py](../relay_auditor/comparison_evidence.py) |
 | 同一结论、历史与匿名导出 | [reports.py](../relay_auditor/reports.py)、[storage.py](../relay_auditor/storage.py)、[exporting.py](../relay_auditor/exporting.py) |
 | 研究预览、采集与复算 | [calibration_readiness.py](../relay_auditor/calibration_readiness.py)、[calibration.py](../relay_auditor/calibration.py)、[calibration_metrics.py](../relay_auditor/calibration_metrics.py)、[calibration_cli.py](../relay_auditor/calibration_cli.py) |
 | 页面与图文手册 | [app.js](../relay_auditor/web/app.js)、[手册内容源](../relay_auditor/web/manual/content.json)、[手册生成器](../build_tools/manual_docs.py) |
+| 桌面版本提醒 | `relay_auditor/desktop_updates.py` 校验固定仓库公开发行信息及资产；`relay_auditor/update_session.py` 管理后台检查和桌面检查偏好。 |
 | 架构、公开字段与构建 | [FILE_GUIDE](../FILE_GUIDE.md)、[EXTENDING](EXTENDING.md)、[RELEASING](RELEASING.md) |
 
 以下约束在接手时必须保留：

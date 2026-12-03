@@ -20,10 +20,12 @@ from .calibration_metrics import (TRIAL_ERROR_CODES, extract_exam_score_counts,
                                   checked_exam_score_counts, make_trial_failure,
                                   checked_trial_failure, quality_metrics)
 from .controller import Cancelled,Service
+from .comparison_evidence import CONFLICTS,reported_matches
 from .families import PROFILES,family_for
 from .official import PRESETS,compatible_protocols,official_model,restore_reference
 from .model_capabilities import supports_parameters
-from .protocol import Protocol,model_name
+from .model_lifecycle import lifecycle_for,lifecycle_issue
+from .protocol import TARGET_OUTPUT_LIMIT,Protocol,model_name
 from .suites import SUITES,cases
 from .statistics import MINIMUM_PAIRED_SAMPLES,compare_paired,paired_p_value,spending_alpha
 from .transport import APIClient,EndpointError
@@ -71,14 +73,16 @@ def freeze(primary_model,alternative_model,protocol,*,samples=None,trials=100,se
     if not isinstance(scope,str) or scope not in SCOPES or type(audit_index) is not int or not 1<=audit_index<=100000:
         raise ValueError('invalid_study')
     preset={'gpt':'openai','deepseek':'deepseek','claude':'anthropic','gemini':'google'}[family]
-    if protocol.wire_api not in PRESETS[preset].wires or any(
-        family_for(model)!=family or official_model(preset,model)!=model
+    frozen_at=frozen_at or datetime.now(timezone.utc).isoformat()
+    timestamp=datetime.fromisoformat(frozen_at)
+    if timestamp.tzinfo is None: raise ValueError('invalid_study')
+    frozen_day=timestamp.astimezone(timezone.utc).date()
+    if protocol.max_output_tokens > TARGET_OUTPUT_LIMIT or protocol.wire_api not in PRESETS[preset].wires or any(
+        family_for(model)!=family or official_model(preset,model,as_of=frozen_day)!=model
         or not compatible_protocols(preset,protocol,protocol,model)
         for model in (primary_model,alternative_model)
     ):
         raise ValueError('invalid_study_model')
-    frozen_at=frozen_at or datetime.now(timezone.utc).isoformat()
-    if datetime.fromisoformat(frozen_at).tzinfo is None: raise ValueError('invalid_study')
     scenarios=SCOPES[scope]
     changed_effort='none' if protocol.reasoning_effort=='low' else 'low'
     if ('reasoning_changed' in scenarios and (
@@ -88,7 +92,8 @@ def freeze(primary_model,alternative_model,protocol,*,samples=None,trials=100,se
     try:
         hashes={name:hashlib.sha256(Path(__file__).with_name(name+'.py').read_bytes()).hexdigest()
                 for name in ('assessment','planning','families','controller','suites','protocol','statistics',
-                             'calibration','storage','transport','official','adapters','exam','grading')}
+                             'calibration','storage','transport','official','adapters','exam','grading',
+                             'model_lifecycle','model_evidence','comparison_evidence')}
         for name in ('exam_generators','exam_registry','native_exam_generators','model_capabilities','calibration_metrics'):
             source=Path(__file__).with_name(name+'.py')
             if source.exists(): hashes[name]=hashlib.sha256(source.read_bytes()).hexdigest()
@@ -127,6 +132,17 @@ def validate(manifest):
                         suite=manifest['suite_selection'],family=manifest['family'])
         if manifest!=expected: raise ValueError()
     except Exception: raise ValueError('invalid_or_modified_study') from None
+
+
+def check_collection_lifecycle(manifest):
+    frozen_day=datetime.fromisoformat(manifest['frozen_at']).astimezone(timezone.utc).date()
+    preset=manifest['official_preset']
+    for model in (manifest['primary_model'],manifest['alternative_model']):
+        issue=lifecycle_issue(preset,model)
+        if issue:
+            raise ValueError(issue)
+        if lifecycle_for(preset,model,as_of=frozen_day)!=lifecycle_for(preset,model):
+            raise ValueError('study_model_version_changed')
 
 
 def _validation_timeline(manifest, records):
@@ -229,6 +245,7 @@ def _context_control(service,monitor,samples,seed,result):
 
 def collect_trial(manifest,scenario,index,phase,primary,alternative,store,*,records=(),client_factory=APIClient,date=None):
     validate(manifest)
+    check_collection_lifecycle(manifest)
     checked_records(manifest,list(records))
     day=datetime.now(timezone.utc).date().isoformat() if date is None else date
     if not isinstance(day,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',day):
@@ -285,7 +302,15 @@ def collect_trial(manifest,scenario,index,phase,primary,alternative,store,*,reco
                     selected=changed
                 elif scenario=='context_truncated':
                     case=replace(case,prompt=case.prompt[:len(case.prompt)//4]+'\nReturn the final answer as JSON.')
-            return client_factory(selected).complete(case)
+            response=client_factory(selected).complete(case)
+            report=response.model_report
+            if not self.reference and (scenario=='substitution' or mixture) and report and report.model:
+                event=lifecycle_for(preset,selected.model) or {}
+                if reported_matches(selected.model,report.model,event):
+                    # This model is known to the experimenter. Hide its label so
+                    # the measured replacement signal comes from the answers.
+                    response=replace(response,model_report=replace(report,model=None))
+            return response
 
     budget=_TrialBudget(store,manifest)
     service=Service(budget,client_factory=ControlledClient)
@@ -294,7 +319,8 @@ def collect_trial(manifest,scenario,index,phase,primary,alternative,store,*,reco
     monitor.reference=primary
     monitor.reference_preset=primary.official_preset
     monitor.reference_declared_model=primary.model
-    result={}
+    result={'model':primary.model,'reference_model':primary.model,'reference_preset':preset,
+            'evaluated_at':day}
     cancelled=False
     stop_reason=None
     failure=None
@@ -333,7 +359,8 @@ def collect_trial(manifest,scenario,index,phase,primary,alternative,store,*,reco
             'applied_audit_index':result.get('audit_index'),
             'valid_pairs':comparison['valid_pairs'],'attempted_pairs':comparison['attempted_pairs'],
             'regressions':comparison['regressions'],'improvements':comparison['improvements'],'p_value':comparison['p_value'],
-            'complete':not cancelled and comparison['valid_pairs']==manifest['samples'] and comparison['valid_pairs']>=manifest['minimum_pairs'],
+            'complete':not cancelled and not result.get('comparison_conflict')
+                       and comparison['valid_pairs']==manifest['samples'] and comparison['valid_pairs']>=manifest['minimum_pairs'],
             'detected':not cancelled and comparison['status']=='degraded','network_failures':result.get('network_failures',0),
             'response_count':result.get('response_count',0),
             'retry_requests':result.get('retry_requests',0),
@@ -342,6 +369,7 @@ def collect_trial(manifest,scenario,index,phase,primary,alternative,store,*,reco
             'unknown_usage':budget.unknown_usage,'estimated_tokens':budget.estimated_tokens,'estimated_cost':None}
     if stop_reason is not None: outcome['stop_reason']=stop_reason
     if failure is not None: outcome['trial_failure']=failure
+    if conflict:=result.get('comparison_conflict'): outcome['comparison_conflict']=conflict
     if is_exam_suite(manifest['suite_selection']) and scenario!='context_truncated':
         outcome['exam_score_counts']=extract_exam_score_counts(result,manifest['samples'])
     if phase=='pilot' and scenario!='context_truncated':
@@ -410,6 +438,8 @@ def _checked_exam_pilot_items(manifest,row):
             for source in ('reference','relay'))):
         raise ValueError('invalid_outcomes')
     comparison=compare_paired(pairs,alpha=manifest['alpha'])
+    if row.get('comparison_conflict'):
+        comparison['p_value']=None
     if any(row[field]!=comparison[field] for field in ('attempted_pairs','valid_pairs','regressions','improvements','p_value')):
         raise ValueError('invalid_outcomes')
     return tuple(ordered)
@@ -583,8 +613,11 @@ def checked_records(manifest,records):
             row['response_count']>row['requests'] or row['complete'] and (row['valid_pairs']<manifest['minimum_pairs'] or row['valid_pairs']!=manifest['samples'])):
             raise ValueError('invalid_outcomes')
         valid=row['valid_pairs']
-        p=paired_p_value(row['regressions'],row['improvements']) if valid else None
-        complete=not row['cancelled'] and valid==manifest['samples'] and valid>=manifest['minimum_pairs']
+        blocked=row.get('comparison_conflict')
+        if 'comparison_conflict' in row and (not isinstance(blocked,str) or blocked not in CONFLICTS):
+            raise ValueError('invalid_outcomes')
+        p=paired_p_value(row['regressions'],row['improvements']) if valid and not blocked else None
+        complete=not (row['cancelled'] or blocked) and valid==manifest['samples'] and valid>=manifest['minimum_pairs']
         detected=complete and (row['regressions']-row['improvements'])/valid>=manifest['minimum_effect'] and p<=manifest['alpha']
         if (row.get('p_value')!=p or type(row.get('p_value')) is bool or row['complete']!=complete
             or row['detected']!=detected or row.get('applied_audit_index')!=(manifest['audit_index'] if complete else None)):

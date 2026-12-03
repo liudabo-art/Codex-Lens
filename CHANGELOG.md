@@ -2,14 +2,21 @@
 
 `VERSION` 定义桌面候选版本。题集版本与匿名接口版本分别管理。
 
-## 未发布 / Unreleased
+## 0.4.0 型号对照与桌面更新提醒 / Model comparisons and desktop updates
+
+[本版说明与安装包清单](docs/RELEASE_NOTES.md)。公开状态与实际下载以 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases) 为准。
+
+- 打包桌面端启动时在后台检查公开 Release。新版弹窗显示版本和更新说明，用户可前往 GitHub 下载或稍后处理。设置提供启动检查开关和手动检查。/ Packaged apps show newer releases and release notes, with opt-out and manual checks.
+- 更新 GPT‑6.2、Claude、Gemini Neon 的确切参数。旧官方型号退役或转路由时检查新匹配、恢复和任务开跑，提示重新选择参考。/ Exact model parameters and official-reference lifecycle checks.
+- 桌面、历史、HTML 共享比较条件及结论，对服务方报告的版本差异、回退、拒答和截断分别处理。复核预算支持已核实同协议型号的双侧 32,768 token 上限。/ Shared comparison evidence and a separately confirmed extended review cap.
+- OpenAI 与 Anthropic 优先先导方案更新。冻结研究校验已知型号生命周期边界，受控替换测量答案差异，保留试验失败证据。/ Updated keyless pilot proposal and lifecycle guard for frozen studies.
 
 - 启动首批用户试用。首页直达安装包、合成报告与 10 题教程，新增故障及题目／报告 Issue 表单。 / Trial downloads, sample report, quick start and two feedback forms.
-- 0.4.0 开发候选的报告和故障界面可预览及复制本机生成的反馈摘要。 / The 0.4.0 candidate previews and copies local feedback summaries for reports and failures.
+- 报告和故障界面可预览及复制本机生成的反馈摘要。 / Preview and copy local feedback summaries for reports and failures.
 
 ## 0.3.0 四家完整检测与研究证据 / Four-family exams and research evidence
 
-[本版说明与目标安装包](docs/RELEASE_NOTES.md)。公开状态与日期以对应 GitHub Release 为准；软件检查不代表真实模型校准。
+[v0.3.0 历史说明与安装包](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.3.0)。软件检查不代表真实模型校准。
 
 - 新增开发交接入口，记录阶段进度、源码基线、关键模块、复现命令、待办与验收门槛；工作与发布核验结果按日期持续记录，方便后续贡献者接手。
 - M3 研究证据新增严格校验的匿名双侧考试成绩计数，正式验证期也可复算分数。分先导／验证报告完卷率、无法判断比例、成绩分布与样本标准差、证据缺失和实际用量；旧缺失不补零，不改变检测门槛。

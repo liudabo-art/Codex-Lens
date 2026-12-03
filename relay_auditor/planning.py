@@ -1,14 +1,39 @@
 """Conservative preflight estimates, never an asserted provider billing ceiling."""
+from dataclasses import replace
 import math
 from .suites import SUITES
 from .families import family_for, matching_reference, reference_state, usable_reference
 from .exam import EXAM_FAMILIES, EXAM_MAX_PROMPT_BYTES, EXAM_MODE, EXAM_SIZES
 from .exam_registry import get_exam_spec
 from .model_capabilities import supports_parameters
+from .protocol import REVIEW_OUTPUT_LIMIT
 
 MODES=('screen','quality','quality_audit','baseline','identity_audit','capability_audit','context','reasoning','assessment',EXAM_MODE)
 ASSESSMENT_PROMPT_BYTES = 1536
 ASSESSMENT_MAX_RETRIES = 2
+_EXTENDED_REVIEW_WIRES = {
+    'gpt-6.2-sol': ('responses', 'chat'), 'gpt-6.2-astra': ('responses', 'chat'),
+    'claude-opus-5-5': ('anthropic',), 'claude-sonnet-5-5': ('anthropic',),
+    'claude-haiku-5-5': ('anthropic',),
+}
+
+
+def extended_review_available(monitor):
+    reference = usable_reference(monitor)
+    wires = _EXTENDED_REVIEW_WIRES.get(monitor.target.model, ())
+    return bool(reference and reference.model == monitor.target.model and
+                reference.protocol.wire_api == monitor.target.protocol.wire_api and
+                reference.protocol.wire_api in wires)
+
+
+def review_monitor(monitor, output_limit):
+    if output_limit is None:
+        return monitor
+    if type(output_limit) is not int or output_limit != REVIEW_OUTPUT_LIMIT or not extended_review_available(monitor):
+        raise ValueError('unsupported_review_output_limit')
+    protocol = replace(monitor.target.protocol, max_output_tokens=output_limit)
+    return replace(monitor, target=replace(monitor.target, protocol=protocol),
+                   reference=replace(monitor.reference, protocol=protocol), reference_protocol=protocol)
 
 
 def exam_available(monitor):
@@ -88,6 +113,8 @@ def assessment_plan(monitor, samples=None):
         'mode': 'assessment', 'sample_count': count, 'required_requests': requests,
         'target_requests': count, 'reference_requests': reference_requests,
         'max_retry_requests': requests * ASSESSMENT_MAX_RETRIES,
+        'max_output_tokens': monitor.target.protocol.max_output_tokens,
+        'reference_max_output_tokens': monitor.reference.protocol.max_output_tokens if matched else None,
         'estimated_tokens': requests * (ASSESSMENT_PROMPT_BYTES + output_bound + 256),
         'estimated_cost': None, 'status': 'ok' if supports_parameters(monitor.target.model, monitor.target.protocol) else 'unsupported_parameters', 'matched_reference': matched,
         'reference_state': reference_state(monitor),

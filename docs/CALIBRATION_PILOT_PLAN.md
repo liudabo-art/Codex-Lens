@@ -8,14 +8,15 @@
 
 ## 首批候选
 
-开发与真实研究均以 OpenAI／Anthropic 并列 P0，DeepSeek／Gemini 为 P1。下表既有 OpenAI／DeepSeek 候选保留作待核实输入；Claude／Gemini 的具体官方型号、参数和受控替代同样需单独核对，不能将表中顺序当成开发优先级。
+开发与真实研究均以 OpenAI／Anthropic 并列 P0，DeepSeek／Gemini 为 P1。下表是 2026-12-03 更新的首批候选，具体访问和生成版本待官方账号确认。
 
 | 家族 | 主型号候选 | 受控替代候选 | 协议与初始设置 |
 | --- | --- | --- | --- |
-| GPT/Codex | `gpt-6.1-sol` | `gpt-6-luna` | Responses；模型默认推理；输出上限 8192；流式 |
+| GPT/Codex | `gpt-6.2-sol` | `gpt-6-luna` | Responses；显式 medium；输出上限 8192；流式 |
+| Claude | `claude-sonnet-5-5` | `claude-haiku-5-5` | Messages；显式 medium；输出上限 8192；流式 |
 | DeepSeek | `deepseek-v4-pro` | `deepseek-flash` | DeepSeek Chat；模型默认推理；输出上限 8192；流式 |
 
-候选来自 2026-11-13 查阅的 [OpenAI Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol)、[OpenAI Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) 与 [DeepSeek 官方型号说明](https://api-docs.deepseek.com/quick_start/pricing/)。受控替代是否在本题集上更弱，需要先导验证，不提前认定。Key 可见性、生成权限、速率限制和实际可用版本均未核验。厂商可变别名不能当成不可变模型快照，正式研究须记录可取得的版本与适用日期；禁止自动换型号。
+受控替代是否在本题集上更弱，由先导验证。Key 可见性、生成权限、速率限制和实际可用版本均待核验。正式研究须记录可取得的版本与适用日期。冻结合约跨过已知版本更替时停止新采集，原有记录可继续按冻结源码审阅。[OpenAI 参数清单](https://developers.openai.com/api/docs/guides/deployment-checklist) · [Claude 推理档位](https://platform.claude.com/docs/en/build-with-claude/effort) · [DeepSeek 官方型号](https://api-docs.deepseek.com/quick_start/pricing/)
 
 先做每个家族的 120 题标准卷，再独立研究 180 题加长卷。题量、五类能力、三个难度、完整交卷和失败侧重试要求不因预算降低。先导后若需改题，按新版本重新冻结，再用独立样本正式验证。
 
@@ -50,9 +51,9 @@
 以下命令只检查公开研究输入并输出 JSON。它不读保存目标、凭据、用量或研究数据库，不查询官方模型，不写入冻结清单。`frozen=false`、`collection_authorized=false` 和访问未核验状态始终保留。
 
 ```powershell
-python -I -S -B run.py calibration-plan --family gpt --suite exam-v2 --primary-model gpt-6.1-sol --alternative-model gpt-6-luna --wire-api responses --samples 120 --max-output-tokens 8192 --stream --seed 42
+python -I -S -B run.py calibration-plan --family gpt --suite exam-v2 --primary-model gpt-6.2-sol --alternative-model gpt-6-luna --wire-api responses --reasoning-effort medium --samples 120 --max-output-tokens 8192 --stream --seed 42
+python -I -S -B run.py calibration-plan --family claude --suite claude-exam-v1 --primary-model claude-sonnet-5-5 --alternative-model claude-haiku-5-5 --wire-api anthropic --reasoning-effort medium --samples 120 --max-output-tokens 8192 --stream --seed 42
 python -I -S -B run.py calibration-plan --family deepseek --suite exam-v2 --primary-model deepseek-v4-pro --alternative-model deepseek-flash --wire-api deepseek --samples 180 --max-output-tokens 8192 --stream --seed 42
-python -I -S -B run.py calibration-plan --family claude --suite claude-exam-v1 --primary-model claude-opus-4-6 --alternative-model claude-sonnet-4-6 --wire-api anthropic --samples 120 --max-output-tokens 8192 --seed 42
 python -I -S -B run.py calibration-plan --family gemini --suite gemini-exam-v1 --primary-model gemini-3.1-pro-preview --alternative-model gemini-3-flash-preview --wire-api gemini --samples 180 --max-output-tokens 8192 --seed 42
 ```
 

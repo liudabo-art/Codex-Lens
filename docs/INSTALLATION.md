@@ -1,8 +1,8 @@
 # 安装 Codex Lens / Install Codex Lens
 
-本指南适用于 0.3.0 实验性桌面预览。下表是构建目标；公开状态与可用下载以 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases) 的 Assets 为准。[版本说明](RELEASE_NOTES.md)列出五个目标架构的完整文件名。若没有对应平台的资产，可从本仓库构建。运行前在同一 Release 下载 `SHA256SUMS.txt` 并核对所选包的 SHA-256。
+本指南适用于 0.4.0 实验性桌面版。公开状态与可用下载以 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases) 的 Assets 为准。[版本说明](RELEASE_NOTES.md)列出五个目标架构的完整文件名。若没有对应平台的资产，可从本仓库构建。运行前在同一 Release 下载 `SHA256SUMS.txt` 并核对所选包的 SHA-256。
 
-This guide covers the experimental 0.3.0 desktop preview. The [release notes](RELEASE_NOTES.md) list the exact filenames for all five target architectures. Use the assets actually published on GitHub Releases and verify the selected package against `SHA256SUMS.txt` from the same Release. Build from source if your target package is unavailable.
+This guide covers the experimental 0.4.0 desktop release. The [release notes](RELEASE_NOTES.md) list the exact filenames for all five target architectures. Use the assets actually published on GitHub Releases and verify the selected package against `SHA256SUMS.txt` from the same Release. Build from source if your target package is unavailable.
 
 | 系统 / System | 候选格式 / Package | 使用方式 / How to open |
 | --- | --- | --- |
@@ -15,6 +15,14 @@ This guide covers the experimental 0.3.0 desktop preview. The [release notes](RE
 Packages bundle Python and the engine. Native WebViews come from the operating system. The standard-library CLI can run from source on every supported platform; source desktop use first requires an isolated environment with [requirements-desktop.txt](../requirements-desktop.txt).
 
 ## 升级与首次打开 / Upgrade and first launch
+
+### 版本更新提醒 / Desktop update notifications
+
+从 0.4.0 起，打包桌面端启动时在后台查看本仓库的公开 Release。发现较新版本时会弹出版本和更新说明，点「前往下载」在系统浏览器打开对应的 GitHub Release，再选择适合自己系统的安装包。点「稍后」继续使用当前版本。可在设置页关闭启动检查或手动检查。断网时仍可使用本机功能。0.3.0 和更早的版本需要到 Releases 手动下载新版。
+
+Starting with 0.4.0, the packaged desktop app checks the repository's public Releases in the background. If a newer version is available, the dialog shows its version and release notes. Open downloads in your system browser and select the appropriate asset, or choose to handle it later. Settings let you turn off the startup check or check manually. Local features stay available when the network is offline. To upgrade from 0.3.0 or older, download the new package from Releases manually.
+
+### 替换旧版本 / Replace the old version
 
 升级前关闭旧版本。便携包整体解压到新目录，保留随包 `_internal`、worker 和资源，不把旧文件覆盖进去。Windows 未签名，macOS 仅临时签名且未公证，系统可能要求额外确认。当前没有完整原生 GUI 验收结论；包构建或冒烟通过不等于全部桌面功能实机通过。[验证状态](VERIFICATION.md)
 

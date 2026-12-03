@@ -12,6 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 
+from .model_evidence import ModelReport, merge_model_report
 from .protocol import Protocol, ProbeCase, model_name, OFFICIAL_ENDPOINTS, DEEPSEEK_DIRECT
 
 MAX_RESPONSE = 2 * 1024 * 1024
@@ -74,6 +75,7 @@ class Completion:
     elapsed_seconds: float = 0
     complete: bool = True
     issue: str | None = None
+    model_report: ModelReport | None = None
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -104,30 +106,38 @@ def _usage(value):
     return result
 
 
-def _extract(body, chunks, state):
+def _extract(body, chunks, state, *, include_text=True):
     if not isinstance(body, dict):
         return
     if isinstance(body.get('error'), dict):
         raise EndpointError('remote_error')
+    state['model_report'] = merge_model_report(state.get('model_report'), model=body.get('model'),
+                                              tier=body.get('service_tier'))
     if isinstance(body.get('usage'), dict):
         state['usage'] = _usage(body['usage'])
     if body.get('status') in ('incomplete', 'failed', 'cancelled'):
         state['complete'] = False
         details = body.get('incomplete_details') or {}
         state['issue'] = 'output_limit' if isinstance(details, dict) and details.get('reason') == 'max_output_tokens' else 'incomplete_output'
-    if isinstance(body.get('output_text'), str):
+    if include_text and isinstance(body.get('output_text'), str):
         chunks.append(body['output_text'])
     for item in body.get('output', []) if isinstance(body.get('output'), list) else []:
         if not isinstance(item, dict) or item.get('type') != 'message':
             continue
         for part in item.get('content', []) if isinstance(item.get('content'), list) else []:
-            if isinstance(part, dict) and part.get('type') == 'output_text' and isinstance(part.get('text'), str):
+            if not isinstance(part, dict):
+                continue
+            if part.get('type') == 'refusal':
+                state.update(complete=False, issue='response_refused')
+            elif include_text and part.get('type') == 'output_text' and isinstance(part.get('text'), str):
                 chunks.append(part['text'])
     for choice in body.get('choices', []) if isinstance(body.get('choices'), list) else []:
         if not isinstance(choice, dict):
             continue
         content = choice.get('delta', choice.get('message', {}))
         if isinstance(content, dict):
+            if isinstance(content.get('refusal'), str) and content['refusal']:
+                state.update(complete=False, issue='response_refused')
             value = content.get('content')
             if isinstance(value, str):
                 chunks.append(value)
@@ -174,11 +184,11 @@ def _read_stream(response, chunks, state):
             if event.get('type') == 'response.output_text.delta':
                 chunks.append(event.get('delta', ''))
                 saw_delta = True
+            elif event.get('type') in ('response.refusal.delta', 'response.refusal.done'):
+                state.update(complete=False, issue='response_refused')
             elif event.get('type') in ('response.completed', 'response.incomplete'):
                 summary = event.get('response', {})
-                if saw_delta and isinstance(summary, dict):
-                    summary = {k: v for k, v in summary.items() if k not in ('output', 'output_text')}
-                _extract(summary, chunks, state)
+                _extract(summary, chunks, state, include_text=not saw_delta)
                 if event['type'] == 'response.incomplete':
                     state.update(complete=False, issue=state['issue'] or 'incomplete_output')
                 return
@@ -294,7 +304,10 @@ class APIClient:
                         _extract(json.loads(raw), chunks, state)
             answer = ''.join(chunks)
             issue = state['issue'] or ('empty_answer' if not answer.strip() else None)
-            return Completion(answer, state['usage'], time.monotonic() - started, state['complete'], issue)
+            if issue == 'response_refused':
+                answer = ''
+            return Completion(answer, state['usage'], time.monotonic() - started, state['complete'], issue,
+                              state.get('model_report'))
         except HTTPError as error:
             code = error.code
             error.close()

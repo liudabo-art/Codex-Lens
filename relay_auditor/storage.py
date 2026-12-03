@@ -16,6 +16,7 @@ import uuid
 SAFE_KEYS = set('''schema_version snapshot_type epoch_id generated_at targets history budget usage reasoning_effort
 target_id job_id record_id history_count review_of review_available review_job_id review_source_deleted suite_version evidence_level dimensions quality behavior reliability stability interval latency_mean latency_p95
 wire_api context_results task_seed task_count comparison_conditions reference_comparison_conditions max_output_tokens temperature stream adapter_version
+comparison_evidence comparison_conflict
 recommendation accuracy_change trend comparisons credential_ready vault_available settings_status jobs progress completed total
 estimated_cost currency input_price output_price context_characters reasoning_comparison effort reference_accuracy
 support model_family can_connect basic_evaluation matched_reference calibrated tools_structured state
@@ -60,9 +61,10 @@ local_usage_only same_time_official_reference historical_official_reference
 request_evidence_required
 official_login official_api configuration_only cc_switch codexplusplus
 assessment-v1 assessment-v2 assessment-v3 assessment-v4 reference_matched reference_mismatch reference_missing official_direct identity_uncalibrated not_tested
-reference_pending reference_key_required reference_unavailable reference_model_unavailable reference_model_retired
+reference_pending reference_key_required reference_unavailable reference_model_unavailable reference_model_retired reference_model_rerouted
 deepseek gpt claude qwen glm kimi minimax grok mistral llama document digit dice color weekday coin
 output_limit stream_interrupted empty_answer response_filtered incomplete_output answer_format recovered_format
+response_refused service_fallback malformed_tool_call
 code_branch repair_edges constraints_multi
 capability_exam exam-v1 exam-v2 claude-exam-v1 gemini-exam-v1 relay_only paired exam_changed exam_unsupported
 exam_reasoning exam_code exam_repair exam_information exam_structure
@@ -73,6 +75,12 @@ STRING_FIELDS = {'model', 'reference_model'}
 def safe_snapshot(value):
     """Drop unknown fields and free-form strings, including remote error text."""
     def clean(item, key='', context=''):
+        if key == 'comparison_evidence':
+            from .comparison_evidence import clean_evidence
+            return clean_evidence(item)
+        if key == 'comparison_conflict':
+            from .comparison_evidence import CONFLICTS
+            return item if isinstance(item, str) and item in CONFLICTS else None
         if key == 'template':
             from .grading import SAFE_TEMPLATES
             return item if isinstance(item, str) and item in SAFE_TEMPLATES else None

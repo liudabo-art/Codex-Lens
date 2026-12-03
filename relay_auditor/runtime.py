@@ -47,9 +47,13 @@ def worker_command():
 
 
 def open_export_folder(folder):
-    folder = checked_path(folder)
+    open_desktop_item(str(checked_path(folder)))
+
+
+def open_desktop_item(item):
+    """Open a caller-validated local path or the fixed public Release page."""
     if sys.platform == 'win32':
-        os.startfile(folder)
+        os.startfile(item)
         return
     opener = '/usr/bin/open' if sys.platform == 'darwin' else '/usr/bin/xdg-open'
     env = os.environ.copy()
@@ -58,5 +62,5 @@ def open_export_folder(folder):
         env.pop('LD_LIBRARY_PATH', None)
         if library_path:
             env['LD_LIBRARY_PATH'] = library_path
-    subprocess.Popen([opener, str(folder)], env=env, stdin=subprocess.DEVNULL,
+    subprocess.Popen([opener, item], env=env, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

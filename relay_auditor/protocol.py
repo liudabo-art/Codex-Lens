@@ -10,6 +10,8 @@ import re
 
 PROBE_KINDS = ('coin', 'digit', 'dice', 'color', 'weekday')
 REASONING_EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
+TARGET_OUTPUT_LIMIT = 16384
+REVIEW_OUTPUT_LIMIT = 32768
 OFFICIAL_ENDPOINTS={'responses':'https://api.openai.com/v1','chat':'https://api.openai.com/v1',
                     'anthropic':'https://api.anthropic.com/v1','gemini':'https://generativelanguage.googleapis.com/v1beta',
                     'deepseek':'https://api.deepseek.com'}
@@ -38,7 +40,7 @@ class Protocol:
             raise ValueError('invalid_stream_setting')
         if self.wire_api not in OFFICIAL_ENDPOINTS:
             raise ValueError('unsupported_protocol')
-        if type(self.max_output_tokens) is not int or not 128 <= self.max_output_tokens <= 16384:
+        if type(self.max_output_tokens) is not int or not 128 <= self.max_output_tokens <= REVIEW_OUTPUT_LIMIT:
             raise ValueError('invalid_output_limit')
         if self.reasoning_effort is not None and self.reasoning_effort not in REASONING_EFFORTS:
             raise ValueError('invalid_reasoning')

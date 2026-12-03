@@ -11,10 +11,11 @@ from urllib.parse import urldefrag
 
 from .controller import Service
 from .desktop_actions import DesktopActions
-from .runtime import data_directory, open_export_folder
+from .runtime import data_directory, feedback_environment, open_export_folder
 from .server import make_server
 from .storage import Store, checked_path
 from .core import Auditor
+from .update_session import DesktopUpdates
 
 
 TITLE = '中转模型检测 · Relay Auditor'
@@ -60,9 +61,10 @@ def show_error(message):
 
 
 class DesktopSession:
-    def __init__(self, directory):
+    def __init__(self, directory, *, updates=None):
         self.auditor=Auditor(directory,persist_settings=True)
         self.store,self.service=self.auditor.store,self.auditor.service
+        self.updates = updates
         self.server = make_server(self.service, desktop=self)
         self.thread = None
         self.closed = False
@@ -77,11 +79,15 @@ class DesktopSession:
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True, name='relay-desktop-server')
         self.thread.start()
         self.service.start()
+        if self.updates is not None:
+            self.updates.start()
 
     def close(self):
         if self.closed:
             return
         self.closed = True
+        if self.updates is not None:
+            self.updates.close()
         self.service.stop()
         if self.actions:
             self.actions.close()
@@ -328,7 +334,8 @@ def main(*, show_error=show_error):
         webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = False
         webview.settings['REMOTE_DEBUGGING_PORT'] = None
         webview.settings['IGNORE_SSL_ERRORS'] = False
-        session = DesktopSession(directory)
+        updates = DesktopUpdates(directory, feedback_environment()['version'])
+        session = DesktopSession(directory, updates=updates)
         window = webview.create_window(TITLE, session.server.local_url, width=1280, height=900,
                                        min_size=(900, 650), background_color='#f3f7f8',
                                        text_select=True, zoomable=True)
@@ -343,7 +350,7 @@ def main(*, show_error=show_error):
         window.events.initialized += policy.initialized
         window.events.closing += session.service.stop
         session.start()
-        # No JS-Python filesystem bridge, external browser or runtime download.
+        # The restricted WebView stays on the local origin.
         with tempfile.TemporaryDirectory(prefix='webview-', dir=checked_path(directory)) as profile:
             window.events.before_show += lambda: policy.install(window, profile)
             asset_root = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))

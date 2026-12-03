@@ -4,7 +4,7 @@
 
 **你的 Claude 或 Codex 中转，今天的表现怎么样？** 用一套可复现的题目看看它答对了什么、哪里掉分。有官方 API Key 时，还可以和同型号直接对照。
 
-**[下载 Windows x64 版](https://github.com/liudabo-art/Codex-Lens/releases/download/v0.3.0/Relay-Auditor-0.3.0-windows-x64-Setup.exe)** · **[选择 macOS / Linux 版](https://github.com/liudabo-art/Codex-Lens/releases)** · **[先看一份示例报告](docs/EXAMPLE_REPORT.md)**
+**[下载 Windows x64 / macOS / Linux 版](https://github.com/liudabo-art/Codex-Lens/releases)** · **[安装与升级](docs/INSTALLATION.md)** · **[先看一份示例报告](docs/EXAMPLE_REPORT.md)**
 
 Try 10 reproducible questions on your Claude or Codex relay and see where it did well or lost points. An official API key lets you run the same questions on the matching official model. [English guide](README/README.md)
 
@@ -24,6 +24,7 @@ Try 10 reproducible questions on your Claude or Codex relay and see where it did
 | 断连恢复 | 手动检测和复核在失败的一侧重试原题，最多两次。同题连续三次失败会结束本轮并保留已有成绩。每次额外请求计入预算。 |
 | 历史与离线手册 | 历史支持单条、批量或全部删除，保留用量、预算和已登记参考。窗口内提供 13 章、12 图离线操作手册。 |
 | 报告与用量 | 桌面、历史与匿名 HTML 共用结论，不保存原始回答。官方登录、中转供应商和未知来源分开，业务用量、探针与参考请求分别统计。 |
+| 桌面更新提醒 | 打包桌面端启动时检查本仓库的公开 Release。弹窗展示版本和更新内容，可前往 GitHub 下载，也可在设置中关闭启动检查。 |
 
 检测默认关闭，周期和间隔由用户控制。官方登录仅做用量统计。连接、基础评测、参考匹配和真实校准是四种独立的支持状态。
 

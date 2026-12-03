@@ -3,6 +3,7 @@ from fractions import Fraction
 import math
 
 from .storage import safe_snapshot
+from .comparison_evidence import evidence_unstable, historical_conditions, public_lifecycle
 
 
 def wilson(successes,total):
@@ -54,7 +55,10 @@ ISSUES = {
     'authentication_failed': 'Key 未通过认证', 'network_error': '网络连接失败',
     'unsupported_parameters': '接口不接受当前参数', 'rate_limited': '供应商限流',
     'reference_model_unavailable': '官方 API 不提供此型号或当前 Key 无权限',
-    'reference_model_retired': '官方原版本已停用，旧型号 ID 已指向其他版本',
+    'reference_model_retired': '官方已停用此型号',
+    'reference_model_rerouted': '官方已将旧型号请求转到新模型',
+    'response_refused': '服务拒答', 'service_fallback': '服务报告发生模型回退',
+    'malformed_tool_call': '服务报告工具调用格式不符',
     'invalid_response': '接口返回格式无法解析', 'redirect_blocked': '请求发生跳转',
     'http_error': '供应商请求失败', 'remote_error': '供应商返回错误',
     'exam_changed': '考试条件已变更', 'exam_unsupported': '当前目标不支持能力考试',
@@ -177,7 +181,7 @@ def _explain_exam(record):
                         'score': f'{100 * side["correct"] / count:.1f} 分'} for side in sides]
         by_task = _exam_groups(sections, 'task_kind')
         by_difficulty = _exam_groups(sections, 'difficulty')
-        if paired and pair.get('valid_pairs') == count:
+        if paired and pair.get('valid_pairs') == count and not record.get('comparison_conflict'):
             scores = {side['source_kind']: side['correct'] for side in sides}
             gap = scores['reference'] - scores['relay']
             if gap:
@@ -234,6 +238,9 @@ def _explain_exam(record):
                 'unsupported_parameters': '检查失败侧支持的协议和推理档位后重新预览考试。',
                 'output_limit': '检查输出上限和推理档位后重新预览考试。',
                 'reference_required': '重新匹配同型号官方参考后开始新考试。',
+                'reference_model_retired': '选择仍可用的同型号官方参考后重新预览考试。',
+                'reference_model_rerouted': '核对官方迁移后重新选择两边的型号，再预览考试。',
+                'service_fallback': '核对失败侧的回退设置和请求型号后，再预览考试。',
                 'exam_changed': '重新预览当前设置和预算后开始新考试。',
                 'exam_unsupported': '选择已提供完整题集的模型，并重新预览考试。',
             }
@@ -249,11 +256,7 @@ def _explain_exam(record):
             'format_notes': format_notes}
 
 
-def explain(record):
-    """Derive ordinary-language copy exclusively from anonymous aggregate fields."""
-    record = safe_snapshot(record)
-    if record.get('mode') == 'capability_exam':
-        return _explain_exam(record)
+def _explain_assessment(record):
     n = record.get('capability_valid') or 0
     correct = record.get('capability_correct') or 0
     pair = record.get('paired_result') or {}
@@ -273,7 +276,7 @@ def explain(record):
     elif record.get('reference_state') in ('reference_matched', 'reference_pending') or (record.get('reference_preset') and pair):
         headline = '官方对照证据不足'
         comparison = '已选中官方参考。本轮尚未取得可评分的同题对照。'
-        if paired_n and pair.get('reference_correct') is not None and pair.get('target_correct') is not None:
+        if paired_n and not record.get('comparison_conflict') and pair.get('reference_correct') is not None and pair.get('target_correct') is not None:
             delta = 100 * (pair['reference_correct'] - pair['target_correct']) / paired_n
             comparison = (f'官方 {pair["reference_correct"]}/{paired_n}，中转 {pair["target_correct"]}/{paired_n}。'
                           + (f'本轮中转低 {delta:g} 个百分点。' if delta > 0 else
@@ -283,7 +286,7 @@ def explain(record):
             elif (pair.get('status') == 'no_detected_degradation' and
                   type(pair.get('regressions')) is int and wilson(pair['regressions'], paired_n)[1] <= .10):
                 headline = '本轮未检出中转能力下降'
-        if pair:
+        if pair and not record.get('comparison_conflict'):
             comparison += f'共有 {paired_n}/{pair.get("attempted_pairs", paired_n)} 对题可以比较。'
         if record.get('model') and record.get('reference_model'):
             comparison += f'请求型号为中转 {record["model"]}、官方 {record["reference_model"]}。'
@@ -346,7 +349,7 @@ def explain(record):
         coverage.append(f'{label}已尝试 {side["attempted"]}/{side["sample_count"]} 题，'
                         f'可评分 {side["valid"]}，答对 {side["correct"]}，'
                         f'答错 {side["valid"] - side["correct"]}，无法评分 {side["attempted"] - side["valid"]}。')
-    if paired_n and pair.get('target_correct') is not None and pair.get('reference_correct') is not None:
+    if paired_n and not record.get('comparison_conflict') and pair.get('target_correct') is not None and pair.get('reference_correct') is not None:
         delta = 100 * (pair['reference_correct'] - pair['target_correct']) / paired_n
         observed = f'官方 {pair["reference_correct"]}/{paired_n}，中转 {pair["target_correct"]}/{paired_n}。'
         points = f'{abs(delta):.1f}'.rstrip('0').rstrip('.')
@@ -359,7 +362,7 @@ def explain(record):
             reference_note = f'请求型号为中转 {record["model"]}、官方 {record["reference_model"]}。'
         if record.get('reference_error'):
             reference_note += f'官方对照中止：{ISSUES.get(record["reference_error"], "请求未完成")}。'
-    if pair:
+    if pair and not record.get('comparison_conflict'):
         planned = pair.get('planned_pairs', pair.get('attempted_pairs', paired_n))
         coverage.append(f'可比较 {paired_n}/{planned} 对计划题目；只比较两边均可评分的同题答案。')
     if record.get('retry_requests'):
@@ -389,7 +392,7 @@ def explain(record):
     if bounds and len(bounds) == 2:
         details.append(f'计入缺失配对的最好／最坏情况：官方减中转的正确率差为 {100*bounds[0]:g} 至 {100*bounds[1]:g} 个百分点。'
                        '这是缺失结果的可能范围，不是置信区间。')
-    if pair:
+    if pair and not record.get('comparison_conflict'):
         details.append(f'配对检验：p={pair.get("p_value", "未取得")}；阈值={pair.get("alpha", "未分配")}。')
     for field, label in (('comparison_conditions', '目标请求设置'), ('reference_comparison_conditions', '官方请求设置')):
         conditions = record.get(field)
@@ -410,7 +413,7 @@ def explain(record):
         if task.get('difficulty') is not None:
             label += f'（难度 {task["difficulty"]}）'
         line = f'{label}：答对 {task.get("correct", 0)}/{task.get("valid", 0)} 道可评分题，尝试 {task.get("attempted", 0)} 题。'
-        if task.get('valid_pairs'):
+        if task.get('valid_pairs') and not record.get('comparison_conflict'):
             line += f'同题对照：中转 {task.get("target_correct", 0)}/{task["valid_pairs"]}，官方 {task.get("reference_correct", 0)}/{task["valid_pairs"]}。'
         task_details.append(line)
     def task_gap(task):
@@ -421,7 +424,7 @@ def explain(record):
     for kind, task in sorted(groups.items(), key=lambda item: -abs(task_gap(item[1]))):
         label = TASK_LABELS.get(kind, '其他能力题')
         pairs = task['valid_pairs']
-        if pairs:
+        if pairs and not record.get('comparison_conflict'):
             delta = task_gap(task)
             points = f'{float(abs(delta) * 100):.1f}'.rstrip('0').rstrip('.')
             difference = f'低 {points} 个百分点' if delta > 0 else f'高 {points} 个百分点' if delta < 0 else '答对数相同'
@@ -447,8 +450,8 @@ def explain(record):
         next_step = '可增加独立新题，观察本轮能力表现能否复现。'
     elif (record.get('status') == 'ok' and not record.get('review_of') and paired_n == 10
           and pair.get('planned_pairs', pair.get('attempted_pairs')) == 10
-          and (pair.get('accuracy_loss') or 0) >= .10):
-        next_step = '先预览请求量，再决定是否用新题复核。'
+          and (pair.get('accuracy_loss') or 0) >= .10 and not record.get('comparison_conflict')):
+        next_step = '先预览 40 对新题的复核预算，再决定是否运行。'
     if diagnostics:
         next_step = '先处理上述来源对应的请求问题，再运行完整的一轮；缺失答案不等于答错。'
     if record.get('status') in ('cancelled', 'budget_exhausted'):
@@ -474,6 +477,92 @@ def explain(record):
             'details': details, 'limitations': limitations, 'format_notes': format_notes}
 
 
+_CONFLICT_LABELS = {
+    'reported_model_mismatch': '服务方报告的型号与请求不一致。',
+    'reported_settings_changed': '同一轮内，服务方报告的型号或档位发生变化。',
+    'reported_tier_mismatch': '两边服务方报告的档位不一致。',
+    'reported_version_mismatch': '两边服务方报告的具体型号版本不一致。',
+    'service_fallback': '服务方报告至少发生过一次模型回退。',
+}
+
+
+def _comparison_context(record):
+    lines = []
+    evidence = record.get('comparison_evidence') or {}
+    side = record.get('source_kind') or 'relay'
+    for source, label, model_key, conditions_key in (
+        (side, '检测目标', 'model', 'comparison_conditions'),
+        ('reference', '官方参考', 'reference_model', 'reference_comparison_conditions'),
+    ):
+        model = record.get(model_key)
+        conditions = record.get(conditions_key) or {}
+        if not model and not conditions:
+            continue
+        observed = evidence.get(source, {})
+        date = (record.get('evaluated_at') or '')[:10] or '未记录'
+        lines.append(f'{label}请求 {model or "未记录"}，协议 {conditions.get("wire_api") or "未记录"}，'
+                     f'推理 {conditions.get("reasoning_effort") or ("服务默认" if conditions else "未记录")}，'
+                     f'输出上限 {conditions.get("max_output_tokens") or "未记录"}，采样日 {date}。')
+        event = public_lifecycle(record, source)
+        if event.get('effective') and source != 'relay' and event.get('revision'):
+            lines.append(f'{label}的官方文档版本为 {event["revision"]}（{event["effective_on"]} 起）。')
+        if event.get('state') == 'rolling_alias':
+            lines.append(f'{label}使用可变别名。历史比较按采样日期和已知变更分段。')
+        if observed.get('reported_settings_changed'):
+            lines.append(f'{label}本轮报告的型号或档位出现变化。')
+        elif source in evidence:
+            lines.append(f'{label}服务方报告：型号 {observed.get("reported_model") or "未知"}，'
+                         f'档位 {observed.get("service_tier") or "未知"}。')
+        else:
+            lines.append(f'{label}旧记录未保留服务方报告的版本和档位。')
+    return lines
+
+
+def explain(record):
+    """Unified anonymous report for the live card, history and HTML."""
+    record = safe_snapshot(record)
+    exam = record.get('mode') == 'capability_exam'
+    brief = _explain_exam(record) if exam else _explain_assessment(record)
+    brief['comparison_context'] = _comparison_context(record)
+    brief['comparison_boundary'] = ''
+    conflict = _CONFLICT_LABELS.get(record.get('comparison_conflict'))
+    reference_unavailable = record.get('reference_error') in ('reference_model_retired', 'reference_model_rerouted')
+    if conflict:
+        brief['comparison_boundary'] = conflict
+        brief['reference_note'] = conflict + '本轮两侧成绩仅供回看，无法得出同条件对照结论。'
+        brief['comparison'] = brief['reference_note']
+        if not exam:
+            scores = [{'label': {'reference': '官方', 'relay': '中转'}.get(row.get('source_kind'), '目标'),
+                       'score': f'{row["correct"]}/{row["valid"]}'}
+                      for row in record.get('assessment_counts', []) if row.get('valid')]
+            if scores:
+                brief['score_tiles'] = scores
+                brief['observed'] = '，'.join(f'{score["label"]}答对 {score["score"]}' for score in scores) + '。'
+        if record.get('status') == 'ok':
+            brief['headline'] = '本轮对照条件有变化，暂无法比较'
+            brief['next_step'] = '核对两边请求型号、档位和回退设置，再重新预览复核预算。'
+    elif reference_unavailable:
+        brief['comparison_boundary'] = ISSUES[record['reference_error']] + '。'
+        brief['next_step'] = '重新选择仍可用的同型号官方参考，核对条件后预览。'
+    return brief
+
+
+def explain_history(records):
+    """Return views aligned with storage order, marking newer records at a boundary."""
+    briefs = [explain(record) for record in records]
+    previous = {}
+    ordered = sorted(reversed(list(enumerate(records))), key=lambda item: item[1].get('evaluated_at') or '')
+    for index, record in ordered:
+        if not record.get('target_id'):
+            continue
+        key = record['target_id'], record.get('mode')
+        binding = historical_conditions(record)
+        if key in previous and previous[key] != binding and not briefs[index]['comparison_boundary']:
+            briefs[index]['comparison_boundary'] = '与上一轮的型号、题集或请求条件有变化，历史趋势从本轮重新观察。'
+        previous[key] = binding
+    return briefs
+
+
 def trend(records):
     records = [row for row in records if row.get('mode') != 'capability_exam']
 
@@ -487,16 +576,23 @@ def trend(records):
     dated=sorted((r for r in records if r.get('target_id')),key=lambda r:r.get('evaluated_at',''))
     if not dated: return {'status':'insufficient_data','sample_count':0}
     latest=dated[-1]
-    if not completed(latest):
+    if not completed(latest) or evidence_unstable(latest):
         return {'status':'not_comparable','sample_count':len(dated)}
-    rows=[r for r in records if r.get('target_id') and completed(r)]
-    rows.sort(key=lambda r:r.get('evaluated_at',''))
-    if len(rows)<2: return {'status':'insufficient_data','sample_count':len(rows)}
-    newest=rows[-1]
-    binding=('target_id','model','protocol_id','suite_version','mode','reference_model','reference_preset',
-             'reference_protocol_id','sample_count')
-    previous=[r for r in rows[:-1] if all(r.get(k)==newest.get(k) for k in binding)]
-    if not previous: return {'status':'not_comparable','sample_count':len(rows)}
+    newest = latest
+    binding = historical_conditions(newest)
+    previous = []
+    crossed_boundary = False
+    for row in reversed(dated[:-1]):
+        if row.get('mode') != newest.get('mode') or row.get('target_id') != newest.get('target_id'):
+            continue
+        if historical_conditions(row) != binding or evidence_unstable(row):
+            crossed_boundary = True
+            break
+        if completed(row):
+            previous.append(row)
+    previous.reverse()
+    if not previous:
+        return {'status':'not_comparable' if crossed_boundary else 'insufficient_data','sample_count':1}
     if newest.get('suite_version') in ('assessment-v2', 'assessment-v3', 'assessment-v4'):
         candidates = [*previous, newest]
         if newest.get('suite_version') in ('assessment-v3', 'assessment-v4') or all(type(row.get('task_count')) is int for row in candidates):

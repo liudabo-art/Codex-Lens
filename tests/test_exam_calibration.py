@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from relay_auditor import calibration, exam
+from relay_auditor.model_evidence import ModelReport
 from relay_auditor.official import restore_reference
 from relay_auditor.protocol import Protocol
 from relay_auditor.storage import BudgetExceeded, Store
@@ -61,6 +62,29 @@ class ExamCalibrationTests(unittest.TestCase):
             result = calibration.collect_trial(manifest, scenario, index, 'pilot', primary, alternative,
                                                store, client_factory=client, date='2026-11-12')
         return result, store
+
+    def test_calibration_holds_known_version_boundary_and_preserves_archived_manifest(self):
+        manifest = calibration.freeze('deepseek-v4-pro', 'deepseek-flash', Protocol(wire_api='deepseek'),
+                                      family='deepseek', suite='exam-v2', seed=42, frozen_at='2026-10-01T00:00:00+00:00')
+        with patch('relay_auditor.model_lifecycle._utc_today',
+                   return_value=calibration.datetime(2026, 10, 17).date()):
+            calibration.validate(manifest)
+            with self.assertRaisesRegex(ValueError, 'study_model_version_changed'):
+                calibration.check_collection_lifecycle(manifest)
+
+    def test_controlled_substitution_measures_answers_even_if_api_reports_replacement_model(self):
+        class ShowsSelectedModel(CorrectClient):
+            def complete(self, case):
+                result = super().complete(case)
+                result.model_report = ModelReport(self.target.model)
+                if self.target.model == GPT_ALTERNATIVE:
+                    result.text = json.dumps({'answer': wrong_answer(case.expected)})
+                return result
+
+        result, _ = self.collect(self.plan(), 'substitution', ShowsSelectedModel)
+        self.assertEqual(result['valid_pairs'], 120)
+        self.assertEqual(result['regressions'], 120)
+        self.assertTrue(result['detected'])
 
     def test_exam_pilot_reconstructs_seed_and_identity_for_both_families_and_sizes(self):
         for family in ('gpt', 'deepseek'):

@@ -23,7 +23,8 @@ EXAM_SIZES = (120, 180)
 EXAM_MAX_PROMPT_BYTES = 4096
 EXAM_TASKS = ('exam_reasoning', 'exam_code', 'exam_repair', 'exam_information', 'exam_structure')
 RETRYABLE = frozenset(('network_error', 'stream_interrupted', 'empty_answer'))
-RESPONSE_ISSUES = RETRYABLE | {'output_limit', 'response_filtered', 'incomplete_output'}
+RESPONSE_ISSUES = RETRYABLE | {'output_limit', 'response_filtered', 'incomplete_output',
+                             'response_refused', 'service_fallback', 'malformed_tool_call'}
 ANSWER_INSTRUCTION = '\nReturn only a JSON object with the sole key "answer". Do not use tools.'
 
 
@@ -269,6 +270,7 @@ def _side_counts(source_kind, samples):
 def run_exam(service, monitor, plan, result, *, seed):
     """Execute a locked paper; no score or formal test is issued on a partial paper."""
     from .assessment import RETRY_DELAYS, assessment_comparison
+    from .comparison_evidence import comparison_conflict, observe_response
     from .controller import Cancelled
     from .storage import BudgetExceeded
 
@@ -295,6 +297,7 @@ def run_exam(service, monitor, plan, result, *, seed):
         sample_count=plan['required_requests'], capability_state='insufficient_data', identity_state='not_tested',
         capability_attempted=0, capability_completed=0, capability_valid=0, capability_correct=0,
         response_count=0, network_failures=0, invalid_responses=0, retry_requests=0, response_issues=[],
+        comparison_evidence={source: {} for source in sides},
     )
     cases = tuple(exam_cases(family, samples, seed, suite_version=spec.version))
     items = {(question, source): item_result(case, difficulty, question, source)
@@ -324,6 +327,7 @@ def run_exam(service, monitor, plan, result, *, seed):
                         result['network_failures'] += 1
                 else:
                     result['response_count'] += 1
+                    observe_response(result, source, response)
                     if response.issue:
                         issue = response.issue if response.issue in RESPONSE_ISSUES else 'incomplete_output'
                     elif not response.complete:
@@ -390,17 +394,22 @@ def run_exam(service, monitor, plan, result, *, seed):
                 target = read(case, difficulty, 'relay', question)
                 pairs.append((reference, target))
         if paired:
-            index, alpha = service.store.next_audit()
-            comparison = assessment_comparison(pairs, samples, alpha=alpha)
+            conflict = comparison_conflict(result)
+            index, alpha = (None, None) if conflict else service.store.next_audit()
+            comparison = assessment_comparison(pairs, samples, alpha=alpha, blocked=bool(conflict))
             result.update(paired_result=comparison, audit_index=index, capability_state=comparison['status'],
-                          detected_anomaly=comparison['status'] == 'degraded',
-                          provenance_level='same_time_official_reference')
+                          detected_anomaly=comparison['status'] == 'degraded')
+            if not conflict:
+                result['provenance_level'] = 'same_time_official_reference'
         else:
             result['capability_state'] = ('observed_answers_correct' if sides['relay']['correct'] == samples
                                           else 'screening_failure')
         exam['submitted'] = True
         return result
     finally:
+        conflict = comparison_conflict(result)
+        if conflict:
+            result['comparison_conflict'] = conflict
         target = sides['relay']
         result.update(
             capability_attempted=target['attempted'], capability_completed=target['completed'],

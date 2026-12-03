@@ -32,11 +32,16 @@ REFERENCE_FAMILY = {
     'chat': 'gpt', 'responses': 'gpt', 'deepseek': 'deepseek',
     'anthropic': 'claude', 'gemini': 'gemini',
 }
+OFFICIAL_PRESET_FOR_WIRE = {
+    'chat': 'openai', 'responses': 'openai', 'deepseek': 'deepseek',
+    'anthropic': 'anthropic', 'gemini': 'google',
+}
+OFFICIAL_PRESET_FOR_FAMILY = {'gpt':'openai', 'claude':'anthropic', 'deepseek':'deepseek', 'gemini':'google'}
 
 
 def family_for(model):
     name = model.rsplit('/', 1)[-1].lower()
-    if name == 'gpt5.6sol':
+    if name in ('gpt5.6sol', 'chat-latest'):
         return 'gpt'
     return next((family for family, prefixes in PREFIXES.items() if name.startswith(prefixes)), 'unknown')
 
@@ -66,13 +71,18 @@ def usable_reference(monitor):
 
 
 def reference_issue(monitor):
-    if monitor.reference_error:
-        return monitor.reference_error
-    if monitor.reference and monitor.reference.protocol.wire_api == 'deepseek':
-        from .official import retired_model
-        if retired_model('deepseek', monitor.reference.model):
-            return 'reference_model_retired'
-    return None
+    from .model_lifecycle import lifecycle_issue
+    preset = reference_provider(monitor)
+    model = monitor.reference.model if monitor.reference else monitor.reference_model
+    return lifecycle_issue(preset, model) or monitor.reference_error
+
+
+def reference_provider(monitor):
+    if monitor.reference_preset:
+        return monitor.reference_preset
+    if monitor.reference:
+        return monitor.reference.official_preset or OFFICIAL_PRESET_FOR_WIRE.get(monitor.reference.protocol.wire_api)
+    return OFFICIAL_PRESET_FOR_WIRE.get(monitor.reference_wire_api)
 
 
 def reasoning_reference(monitor):

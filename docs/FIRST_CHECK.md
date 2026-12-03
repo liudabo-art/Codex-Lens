@@ -2,7 +2,7 @@
 
 准备一个已经在 CC Switch 或 Codex++ 中使用的 Codex／Claude 中转。先跑一次 10 题巡检，看看报告能不能帮你决定是否值得复测。下面的界面和分数均为合成示例。只想了解结果，可以直接打开示例报告。[下载桌面端](https://github.com/liudabo-art/Codex-Lens/releases) · [安装指南](INSTALLATION.md) · [示例报告](EXAMPLE_REPORT.md)
 
-**官方 Gemini 对照提示（2026-12-03）。** 自 12 月 1 日起，`gemini-2.5-pro` 和 `gemini-2.5-flash` 的官方请求分别转到 `gemini-3.8-flash`、`gemini-3.5-flash-lite`。Google 计划于 12 月 15 日把 `gemini-4-argon` 转到 `gemini-4-carbon`。使用公开试用版 v0.3.0 时，请暂停用这些旧名称做官方同型号对照。可以继续做中转单测，或在核对中转与官方的型号后选用新名称。 [Google 迁移公告](https://aistudio.google.com/docs/changelog#12-01-2026)
+**官方 Gemini 对照提示（2026-12-03）。** 自 12 月 1 日起，`gemini-2.5-pro` 和 `gemini-2.5-flash` 的官方请求分别转到 `gemini-3.8-flash`、`gemini-3.5-flash-lite`。Google 计划于 12 月 15 日把 `gemini-4-argon` 转到 `gemini-4-carbon`。0.4.0 会在生效后提示旧官方参考不可用。若还在用 v0.3.0，请暂停用这些旧名称做官方同型号对照。仍可单测中转，或核对两侧型号后重新匹配。[Google 迁移公告](https://aistudio.google.com/docs/changelog#12-01-2026)
 
 ## 1. 导入供应商
 
@@ -28,7 +28,7 @@
 
 完成首测后，欢迎在试用帖留言「已完成首测」，说说你的下一步判断。[试用招募帖](https://github.com/liudabo-art/Codex-Lens/issues/1)
 
-公开试用包 v0.3.0 可直接使用 GitHub 表单。0.4.0 开发候选可从报告或故障界面预览并复制摘要，再在浏览器打开对应表单。 [试用进度](TRIAL_PROGRESS.md)
+0.4.0 可从报告或故障界面预览并复制摘要，再在浏览器打开对应表单。使用 v0.3.0 时可直接打开 GitHub 表单反馈。[试用进度](TRIAL_PROGRESS.md)
 
 ## 可转发的试用邀请
 

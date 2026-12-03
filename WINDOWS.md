@@ -4,9 +4,11 @@
 
 Extract the complete portable ZIP and run **Relay-Auditor.exe**. Keep `_internal` and the fixed worker beside it. Python is bundled. Windows 10/11 x64 with an existing Microsoft Edge WebView2 Runtime is required; no runtime downloads or elevation.
 
-本文适用于 0.3.0 未签名的实验性桌面预览，系统可能提示未知发布者。下载与公开状态见 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases)。模型行为和能力检测仍待真实校准，完整原生 GUI 验收也尚未完成。
+本文适用于 0.4.0 未签名的实验性桌面版，系统可能提示未知发布者。下载与公开状态见 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases)。模型行为和能力检测仍待真实校准，完整原生 GUI 验收也尚未完成。
 
-This guide covers the unsigned 0.3.0 experimental desktop preview. Windows may warn about an unknown publisher. GitHub Releases records downloads and publication status. Real model calibration and full native GUI acceptance remain pending.
+This guide covers the unsigned 0.4.0 experimental desktop release. Windows may warn about an unknown publisher. GitHub Releases records downloads and publication status. Real model calibration and full native GUI acceptance remain pending.
+
+打包桌面端发现新版时会显示发布说明。可点「前往下载」到 GitHub 选择 Setup 或便携 ZIP，也可稍后处理。设置页可关闭启动检查并保留手动检查入口。[更新与升级](docs/INSTALLATION.md#版本更新提醒--desktop-update-notifications)
 
 - 检测默认关闭。选择 CC Switch / Codex++，点击“一键读取供应商配置”；自定义位置用“手动选择配置文件”。修复了旧版过滤格式错误导致选择窗口打不开的问题，按钮附近会显示进度/错误。
 - 从下拉列表选择模型并填写测试名称，点“导入目标”，然后点目标卡片上的“开始检测”。周期检测默认关闭，官方登录只做用量统计。
@@ -40,4 +42,4 @@ Manual assessment and review retry interrupted questions on the affected side up
 
 GPT/Codex, Claude, DeepSeek and Gemini support manual 120/180-question exams. Preview both models, reasoning and output caps, then confirm sufficient daily budget; the default 100-request limit cannot cover a full exam. Retries target the original failed side and are limited per item and per paper. Final marks require every required side to submit; incomplete runs retain progress and usage. GPT/DeepSeek retain `exam-v2`, Claude uses `claude-exam-v1`, Gemini uses `gemini-exam-v1`, and routine assessments use `assessment-v4`. Shared bounded scoring provides anonymous per-item grading metadata without question text or raw answers. Historical grades retain their original version and marks.
 
-History supports single, selected and all-record deletion while preserving accounting, budgets, target settings and registered references. Wait for active or queued work to finish. The sidebar's **Operation Manual** offers 13 offline chapters and 12 screenshots of actual synthetic interface scenarios. Close the old version before upgrading and extract the new portable bundle in full. See the [0.3.0 release notes](docs/RELEASE_NOTES.md) and [illustrated manual](docs/USER_MANUAL.md).
+History supports single, selected and all-record deletion while preserving accounting, budgets, target settings and registered references. Wait for active or queued work to finish. The sidebar's **Operation Manual** offers 13 offline chapters and 12 screenshots of actual synthetic interface scenarios. Close the old version before upgrading and extract the new portable bundle in full. [Release notes](docs/RELEASE_NOTES.md) · [Illustrated manual](docs/USER_MANUAL.md)

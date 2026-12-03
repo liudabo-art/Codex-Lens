@@ -10,6 +10,12 @@ Results cover synthetic probe conditions, not all business traffic or a provider
 
 ## Tasks and four dimensions / 任务与四维报告
 
+### Comparison conditions / 对照条件
+
+桌面、历史与匿名 HTML 使用共享报告判定。配对报告保留双方答对数、有效分母和请求的型号、协议、推理档位、输出上限及采样日。只有已核实的公开型号名和固定档位值可作为服务方报告进入证据。两侧已知版本不同、型号与请求不符、回退或轮内设置变化时，保留能力分数，暂停给出同条件的能力差距判定。缺少元数据时显示未知。趋势在已知版本事件、题集及条件变化处重新累计，旧报告的原成绩保留。
+
+Follow-up reviews retain the existing paired test and fresh seeds. Review budget previews are bound to the originating screen, configuration and budgets. For eligible exact models on the same reviewed protocol, a separate approval may raise both sides' output caps to 32,768 for the follow-up. The report records the actual settings and shows the provenance and next step in the same shared view.
+
 `quality-v2` generates constrained subset optimization, Python integer tracing, boundary-condition repair, deterministic structured data and **virtual tool arguments in text**. The tool-argument, document and structured-data prompts use the same answer envelope as the scorer. `context-v1` places a four-hop chain across generated distractors at approximately 4K/16K/64K characters. The report records actual prompt character lengths. `reasoning` repeats identical generated tasks with low/high settings and an optional independent reference. Unsupported settings fail explicitly.
 
 质量任务包括约束最优解、代码追踪、边界条件修复、结构输出、文本中的虚拟工具参数；不是原生工具调用或完整 JSON Schema 验证，不执行生成代码。上下文题测多位置四跳关联，报告真实提示字符长度，不把单题成功外推成完整上下文窗口。推理专项同题比较 low/high，可带独立参考；响应慢、推理 token 多或某题答错都不单独判降配。

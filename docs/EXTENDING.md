@@ -91,6 +91,10 @@ Assessment v3 adds optional anonymous fields within snapshot schema v2. The plan
 
 For manual assessments, `max_retry_requests` is an additional request ceiling. `required_requests` and `estimated_tokens` cover the base run. `retry_requests` records extra attempts in the result and in the relevant side's counts. Interrupted manual runs can carry `failure_source` and `error_code` with retained scores.
 
+A 40-pair follow-up preview passes `review_of` (the original screening job ID) to `estimate`. When both ends support the reviewed exact model and wire protocol, the caller may also pass `review_output_limit=32768`. After confirmation pass `review_plan_id`, `review_of`, `samples` and `expected_requests` to `submit` (or POST `run` on the loopback server). The receipt is single use, time limited, and rechecked before the queued job starts. The cap applies to both ends of that follow-up only.
+
+Anonymous v2 may carry `comparison_conditions`, `reference_comparison_conditions`, `comparison_evidence` and `comparison_conflict`. Evidence contains the reviewed public vocabulary for service-reported model and tier and fixed flags. Clients can render historical scores when any of these fields are absent. A recorded comparison conflict suppresses a same-condition verdict. Private model metadata, receipt IDs and UI-only lifecycle notices are excluded from export.
+
 主项目将来接入时，可调用 Python 接口或本机随机会话内的 `GET assessment` 和 `GET usage`，分别读取匿名检测和用量快照。先校验 `schema_version` 与 `snapshot_type`。界面专用 `state` 含私人显示名称，应留在模块内部。`target_id` 是模块生成的目标 ID。官方登录、官方 API、各中转供应商和未知来源分开处理，业务、探针和官方参考用量也分别保留。历史账本归属与去重需要逐请求证据。
 
 ## History and research APIs / 历史与研究接口

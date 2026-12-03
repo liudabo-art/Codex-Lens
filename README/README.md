@@ -2,13 +2,17 @@
 
 Run a 10-question check of your Claude or Codex relay and see what it got right, where it lost points and what to do next. An official API key enables a comparison with the same model. [Downloads](https://github.com/liudabo-art/Codex-Lens/releases) · [Synthetic example report](../docs/EXAMPLE_REPORT.md) · [First check walkthrough with screenshots](../docs/FIRST_CHECK.md) · [Send feedback](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
 
-**Version 0.3.0:** OpenAI/GPT/Codex and Anthropic/Claude are co-P0; DeepSeek and Google/Gemini are P1. All four have dedicated 120/180-question software flows, with `exam-v2` for GPT/DeepSeek, `claude-exam-v1` and `gemini-exam-v1`. Exact-model reasoning choices are reviewed per protocol; unsupported settings are rejected without downgrading. Historical v0.2.0 assets and marks remain unchanged. All model results remain experimental. [Support, paper contracts and calibration boundaries](../docs/FOUR_FAMILY_DETECTION.md)
+**Supported families.** OpenAI/GPT/Codex and Anthropic/Claude are co-P0. DeepSeek and Google/Gemini are P1. The four families use dedicated 120/180-question exams, with `exam-v2` for GPT/DeepSeek, `claude-exam-v1` and `gemini-exam-v1`. Exact-model reasoning choices follow reviewed protocols. All model results remain experimental. [Support, paper contracts and calibration boundaries](../docs/FOUR_FAMILY_DETECTION.md)
 
-Codex Lens is an experimental relay model evaluation tool maintained in this independent repository. Version **0.3.0** keeps `assessment-v4` and the anonymous v2 report contract, and registers a separate exam suite for each family. It originated as a Codex Token Usage Monitor module. The desktop and CLI share one Python engine, and `VERSION` defines the package version. Publication status and package availability come from GitHub Releases. [0.3.0 release notes](../docs/RELEASE_NOTES.md)
+Codex Lens is an independent experimental relay evaluation tool that originated as a Codex Token Usage Monitor module. Version **0.4.0** retains `assessment-v4` and the anonymous v2 report contract. The desktop and CLI share a Python engine, and `VERSION` defines the package version. Publication status and packages are recorded by GitHub Releases. [0.4.0 release notes](../docs/RELEASE_NOTES.md)
 
 Answer three questions: how does this relay perform on my tasks, has it changed against a reference or its own history, and what evidence/cost supports the conclusion? There is no model-authenticity score or public provider leaderboard. **No model has completed real calibration yet.**
 
 ## Desktop installation
+
+Version 0.4.0 checks known model retirements and automatic rerouting before using an official reference. The shared report shows conditions on both sides along with service-reported model metadata. Eligible models can preview a 40-pair follow-up with a temporary 32,768-token output cap. [Gemini migration notice](../docs/FIRST_CHECK.md) · [Development roadmap](../docs/DEVELOPMENT_PLAN.md)
+
+The packaged app checks the repository's public Releases on startup. When a newer version is available, the window shows its version and release notes, with options to open the Release in your browser or check later. Settings offer manual checks and a preference for automatic startup checks. Upgrade from 0.3.0 by downloading the 0.4.0 package manually. [Upgrade instructions](../docs/INSTALLATION.md#版本更新提醒--desktop-update-notifications)
 
 See [installation and compatibility](../docs/INSTALLATION.md) for Windows, macOS and Linux. In the Windows source tree, double-click `启动桌面端.cmd` after building the local candidate. Closing stops future work. Issued requests may still be charged.
 

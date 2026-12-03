@@ -6,6 +6,7 @@ from unittest.mock import patch
 from relay_auditor.assessment import assessment_cases
 from relay_auditor.controller import Service
 from relay_auditor.exporting import html_report
+from relay_auditor.model_evidence import ModelReport
 from relay_auditor.planning import ASSESSMENT_PROMPT_BYTES
 from relay_auditor.reports import explain, trend
 from relay_auditor.profiles import Profiles
@@ -186,7 +187,35 @@ class AssessmentTests(unittest.TestCase):
         legacy_counts = [result['assessment_counts'][0], result['assessment_counts'][1] | {'source_kind': None}]
         self.assertIn('答对 6，答错 4', explain(result | {'assessment_counts': legacy_counts})['capability'])
         self.assertIn('中转 6/10', brief['comparison'])
-        self.assertIn('官方 10/10', html_report(self.service.snapshot()))
+
+    def test_different_known_rolling_alias_versions_do_not_create_paired_conclusion(self):
+        class DifferentVersions(FakeClient):
+            def complete(self, case):
+                known = 'gpt-6.2-astra' if self.target.role == 'reference' else 'gpt-6.2-sol'
+                answer = super().complete(case)
+                answer.model_report = ModelReport(known)
+                return answer
+
+        self.service.client_factory = DifferentVersions
+        alias = self.service.configure('https://relay.invalid/v1', 'synthetic', 'chat-latest',
+                                       reference_key='synthetic-reference')
+        with patch('relay_auditor.controller.stamp', return_value='2026-12-03T00:00:00+00:00'):
+            result = self.service.run(alias, 'assessment', seed=42)
+        self.assertEqual(result['comparison_conflict'], 'reported_version_mismatch')
+        self.assertEqual(result['paired_result']['status'], 'not_comparable')
+        self.assertIsNone(result['paired_result'].get('accuracy_loss'))
+        self.assertIsNone(result['paired_result']['p_value'])
+        self.assertFalse(result['detected_anomaly'])
+        self.assertNotIn('provenance_level', result)
+        self.assertEqual(self.store.next_audit()[0], 1)
+        brief = explain(result)
+        self.assertIn('暂无法比较', brief['headline'])
+        self.assertIn('中转答对 10/10', brief['observed'])
+        self.assertIn('官方答对 10/10', brief['observed'])
+        report = html_report({'history': [result]})
+        for field in ('headline', 'observed', 'reference_note', 'next_step', 'comparison_boundary'):
+            self.assertIn(brief[field], report)
+        self.assertIn('官方答对 10/10', html_report(self.service.snapshot()))
 
     def test_v3_family_tasks_are_bounded_and_repeatable(self):
         schedules = {'gpt-test': {'code_branch', 'repair_edges'}, 'deepseek-flash': {'constraints_multi'}}

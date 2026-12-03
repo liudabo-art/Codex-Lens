@@ -2,6 +2,26 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const ui = require('../relay_auditor/web/app.js');
 
+test('desktop update offers are desktop-only, deferred behind other dialogs and shown once unless checked manually', () => {
+  const release = {version:'0.4.1', notes:'<b>Release notes</b>'};
+  const data = {desktop:true, desktop_updates:{automatic:true,status:'available',current_version:'0.4.0',release}};
+  const shown = new Set();
+  assert.equal(ui.updateOffer({...data,desktop:false},shown,false,false),null);
+  assert.equal(ui.updateOffer(data,shown,true,false),null);
+  assert.deepEqual(ui.updateOffer(data,shown,false,false),release);
+  shown.add(release.version);
+  assert.equal(ui.updateOffer(data,shown,false,false),null);
+  assert.deepEqual(ui.updateOffer(data,shown,false,true),release);
+  const automaticOff = {...data, desktop_updates:{...data.desktop_updates, automatic:false}};
+  assert.equal(ui.updateOffer(automaticOff,new Set(),false,false),null);
+  assert.deepEqual(ui.updateOffer(automaticOff,shown,false,true),release);
+});
+
+test('desktop update metadata is never part of the exported report', () => {
+  const original = {schema_version:2,desktop:true,desktop_updates:{automatic:true,status:'checking'}};
+  assert.deepEqual(ui.exportSnapshot(original),{schema_version:2});
+});
+
 test('effort choices follow exact reviewed model and protocol', () => {
   const catalog={'claude-opus-4-6':{anthropic:['none','low','medium','high','max']}};
   assert.deepEqual(ui.reasoningOptions('', 'claude-opus-4-6','anthropic',catalog).map(o=>o.value),

@@ -1,4 +1,5 @@
 import http.client
+from contextlib import ExitStack
 import importlib
 import json
 import os
@@ -101,6 +102,52 @@ class DesktopRuntimeTests(unittest.TestCase):
         self.assertEqual(len(messages), 1)
         self.assertNotIn('PRIVATE', messages[0])
         self.assertNotIn('/private', messages[0])
+
+    def test_update_preferences_and_browser_handoff_are_desktop_only(self):
+        from relay_auditor.desktop import DesktopSession
+        from relay_auditor.update_session import DesktopUpdates
+
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as cleanup:
+            root = Path(folder)
+            queried, opened = [], []
+            release = {'version': '0.4.1', 'notes': 'Synthetic release notes'}
+            def fetch(version):
+                queried.append(version)
+                return release
+            updates = DesktopUpdates(root, '0.4.0', fetch=fetch, open_browser=opened.append)
+            updates.dispatch({'action': 'settings', 'automatic': False})
+            reloaded = DesktopUpdates(root, '0.4.0', fetch=fetch, open_browser=opened.append)
+            self.assertFalse(reloaded.snapshot()['automatic'])
+            session = DesktopSession(root, updates=reloaded)
+            cleanup.callback(session.close)
+            session.start()
+            self.assertEqual(queried, [])
+            with self.assertRaisesRegex(ValueError, 'update_release_unavailable'):
+                reloaded.dispatch({'action': 'download', 'version': '0.4.1'})
+            reloaded.dispatch({'action': 'check'})
+            reloaded.worker.join(timeout=2)
+            self.assertEqual(queried, ['0.4.0'])
+            self.assertEqual(reloaded.snapshot()['release'], release)
+            self.assertEqual(opened, [])
+
+            port = session.server.server_port
+            origin = f'http://127.0.0.1:{port}'
+            connection = http.client.HTTPConnection('127.0.0.1', port, timeout=2)
+            cleanup.callback(connection.close)
+            route = session.server.session_path
+            for path, expected in (('state', True), ('assessment', False), ('usage', False)):
+                connection.request('GET', route + path)
+                self.assertEqual('desktop_updates' in json.loads(connection.getresponse().read()), expected)
+            action = json.dumps({'action': 'download', 'version': '0.4.1'})
+            headers = {'Content-Type': 'application/json', 'Origin': origin, 'X-Relay-Request': '1'}
+            connection.request('POST', route + 'desktop-updates', action, {**headers, 'Origin': 'https://outside.invalid'})
+            response = connection.getresponse()
+            self.assertEqual(response.status, 403)
+            response.read()
+            self.assertEqual(opened, [])
+            connection.request('POST', route + 'desktop-updates', action, headers)
+            self.assertEqual(json.loads(connection.getresponse().read())['ok'], True)
+            self.assertEqual(opened, ['https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.4.1'])
 
     def test_native_catalog_cancel_and_import_do_not_return_private_paths(self):
         from relay_auditor.controller import Service

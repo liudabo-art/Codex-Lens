@@ -10,6 +10,7 @@ SIDE_FIELDS = frozenset(('sample_count','attempted','completed','correct','forma
                          'format_recovered','retry_requests'))
 TRIAL_ERROR_CODES = frozenset((
     'network_error','stream_interrupted','empty_answer','output_limit','response_filtered',
+    'response_refused','service_fallback','malformed_tool_call',
     'incomplete_output','authentication_failed','unsupported_parameters','reference_required',
     'invalid_response','reference_model_retired','local_error','rate_limited','http_error',
     'remote_error','reference_model_unavailable','service_unavailable','endpoint_unavailable',

@@ -5,6 +5,7 @@
 | run.py / 启动中转检测.cmd | 独立源码入口 |
 | 启动桌面端.cmd / desktop.py / relay_auditor/desktop.py | Windows 快捷入口、WebView2 / WKWebView / GTK 本机会话资源限制与服务生命周期 |
 | desktop_actions.py / runtime.py | 原生选择、固定目录匿名导出、窗口提醒、专用数据目录与固定 worker 命令 |
+| desktop_updates.py / update_session.py | 固定公开 GitHub Release 查询、版本与完整资产清单检查、桌面后台检查与自动检查设置 |
 | build_tools/ / requirements-*.txt / assets/ | 原生安装候选、固定依赖、应用图标、源码审阅包与合成冒烟 |
 | VERSION / .github/workflows/ | 独立安装包版本、推送时合成检查；五目标原生构建及校验通过后发布实验版 |
 | WORKLOG.md / docs/VERIFICATION.md | 完成的工作、实际验证及未验证范围 |
@@ -23,6 +24,7 @@
 | exam_generators.py / grading.py | 四结构题集、有界唯一 JSON 提取、细分格式诊断与匿名逐题证据 |
 | manual.py / web/manual/ / docs/USER_MANUAL.md | 固定离线图片资源、图文内容源与实际界面合成截图、生成的 Markdown 手册 |
 | reports.py / exporting.py / planning.py | 四维证据、v1兼容、同条件历史、离线HTML、预算/费用/支持矩阵 |
+| model_lifecycle.py / model_evidence.py / comparison_evidence.py | 官方日期与型号事件、服务方上报字段白名单、对照限制和趋势分界 |
 | profiles.py / vault.py / prompts.py | 私人配置、稳定目标编号、独立保存中转及官方 Key、按目标清理专用 Windows 凭据 |
 | official.py / adapters.py | 16 个官方文本入口、型号目录和别名、对照请求参数、Anthropic/Gemini 原生文本与流式用量 |
 | reference.py / calibration.py / calibration_cli.py | 严格数字参考包、冻结研究与先导试卷身份核验、按同题模板汇总覆盖与分差、独立日期和验证区间 |

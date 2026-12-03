@@ -99,7 +99,7 @@ class ModelParameterTests(unittest.TestCase):
             ('openai', 'gpt-5.1', 'responses', 'xhigh', False),
             ('openai', 'gpt-5.6-sol', 'chat', 'max', True),
             ('openai', 'gpt-5.3-codex', 'chat', 'high', False),
-            ('anthropic', 'claude-sonnet-4-5', 'anthropic', 'high', False),
+            ('anthropic', 'claude-sonnet-5-5', 'anthropic', 'none', False),
             ('anthropic', 'claude-opus-4-5', 'anthropic', 'high', True),
             ('anthropic', 'claude-opus-4-6', 'anthropic', 'xhigh', False),
             ('anthropic', 'claude-opus-4-8', 'anthropic', 'xhigh', True),

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -69,3 +70,46 @@ class AssessmentReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'assessment_changed'):
             self.service.submit(self.alias, 'assessment', 40, review_of=screen_job, expected_requests=80)
         self.assertEqual(self.store.history()[0]['job_id'], screen_job)
+
+    def test_extended_output_preview_binds_both_sides_and_leaves_saved_limit_unchanged(self):
+        calls = []
+
+        class RecordingClient(SimulatedClient):
+            def complete(self, case):
+                calls.append((self.target.role, self.target.protocol.max_output_tokens))
+                result = super().complete(case)
+                if self.target.role == 'relay' and case.seed == 43:
+                    result.text = json.dumps({'answer': case.expected[:-1]})
+                return result
+
+        self.store.set_limits(300, 8_000_000)
+        self.service.client_factory = RecordingClient
+        self.alias = self.service.configure('https://relay.invalid/v1', 'synthetic', 'gpt-6.2-sol',
+                                            reference_key='synthetic-reference')
+        source, screen = self.run_assessment(seed=42)
+        initial = self.service.estimate(self.alias, 'assessment', 40, review_of=source)
+        preview = self.service.estimate(self.alias, 'assessment', 40, review_of=source, review_output_limit=32768)
+        self.assertEqual((preview['target_requests'], preview['reference_requests']), (40, 40))
+        self.assertGreater(preview['estimated_tokens'], initial['estimated_tokens'])
+        self.assertEqual(len(calls), 20)
+        self.store.set_limits(400, 8_000_000)
+        with self.assertRaisesRegex(ValueError, 'assessment_changed'):
+            self.service.submit(self.alias, 'assessment', 40, review_of=source, expected_requests=80,
+                                review_plan_id=preview['review_plan_id'])
+        self.assertEqual(len(calls), 20)
+        preview = self.service.estimate(self.alias, 'assessment', 40, review_of=source, review_output_limit=32768)
+        _, review = self.run_assessment(samples=40, review_of=source, expected_requests=80,
+                                        review_plan_id=preview['review_plan_id'])
+        self.assertEqual(calls[20:].count(('relay', 32768)), 40)
+        self.assertEqual(calls[20:].count(('reference', 32768)), 40)
+        self.assertEqual(review['paired_result']['valid_pairs'], 40)
+        self.assertNotEqual(review['protocol_id'], screen['protocol_id'])
+        self.assertEqual(self.service.monitors[self.alias].target.protocol.max_output_tokens, 2048)
+        self.assertEqual(self.service.monitors[self.alias].reference.protocol.max_output_tokens, 2048)
+        self.assertEqual(self.store.budget()['held_requests'], 0)
+
+    def test_extended_output_requires_supported_same_wire_reference(self):
+        source, _ = self.run_assessment(seed=42)
+        with self.assertRaisesRegex(ValueError, 'unsupported_review_output_limit'):
+            self.service.estimate(self.alias, 'assessment', 40, review_of=source, review_output_limit=32768)
+        self.assertEqual(self.store.budget()['requests'], 20)

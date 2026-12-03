@@ -1,8 +1,8 @@
 # 发布候选 / Release candidates
 
-本项目的 `VERSION` 是安装包版本来源。0.4.0 为开发候选，当前公开试用包为 v0.3.0。普通推送运行合成检查，原生工作流支持手动候选构建与专用发布分支。发布状态与日期以实际 GitHub Release 为准。
+本项目的 `VERSION` 是安装包版本来源。本轮版本为 0.4.0。普通推送运行合成检查，原生工作流支持手动候选构建与专用发布分支。发布状态与日期以实际 GitHub Release 为准。
 
-`VERSION` identifies the package built from source. The 0.4.0 candidate is under development and v0.3.0 is the public trial download. Manual workflow runs build candidates. Release branch pushes publish a prerelease after the configured checks pass.
+`VERSION` identifies the package built from source. This cycle targets 0.4.0. Manual workflow runs build candidates. Release branch pushes publish a prerelease after the configured checks pass. GitHub records publication status and dates.
 
 ## 本机构建
 
@@ -36,8 +36,10 @@ python -B build_tools/build.py
 
 4. 发布时更新 `VERSION`、变更记录和 [发布说明](RELEASE_NOTES.md)。审阅后的提交应同时位于 `main` 和 `codex/release-v<版本>`。五个原生任务均通过、文件清单及 SHA-256 完整后，工作流才创建并公开该版本的预发布。已有标签和 Release 由维护者审阅处理。
 
-0.3.0 使用 `codex/release-v0.3.0` 与 `v0.3.0`；八个安装包的准确名称见[发布说明](RELEASE_NOTES.md)。完整 Release 另含合并后的 `SHA256SUMS.txt`。版本分支必须与 `VERSION` 一致，发布时 `main` 必须指向同一提交，且同名标签与 Release 不得已存在。旧 `v0.2.0` 标签和安装包保留，不覆盖为新版。
+0.4.0 使用 `codex/release-v0.4.0` 与 `v0.4.0`。八个安装包的准确名称见[发布说明](RELEASE_NOTES.md)，完整 Release 另含合并后的 `SHA256SUMS.txt`。版本分支必须与 `VERSION` 一致，发布时 `main` 必须指向同一提交，且同名标签与 Release 不得已存在。旧版本保留原标签和安装包。
 
-准备 0.3.0 文档时已有四家合成测试及本地 Windows 便携候选验证记录；新版各平台是否成功以本轮 CI 为准，不沿用旧版构建结果。完整原生 GUI 验收与真实模型校准仍开放。Windows 产物未签名，macOS 使用临时签名且未做 Apple 公证；不要将打包成功写成签名、完整桌面验收或真实校准通过。
+各平台的验证以本轮 CI 结果为准。完整原生 GUI 验收与真实模型校准仍需单独记录。Windows 产物未签名，macOS 使用临时签名且未做 Apple 公证。
+
+0.4.0 的版本提示读取公开 Release，含符合版本格式的公开预发布。先审阅发布说明开头的要点，因为桌面弹窗显示其中的纯文本。校验资产与摘要后再把草稿转为公开；同一包的 `VERSION`、Git 标签和 GitHub Release 要对应。
 
 A manual workflow run produces candidate artifacts. In the standalone repository, the version-specific release branch builds and verifies all eight packages across five targets before publishing a prerelease with `SHA256SUMS.txt`. The release branch must match `VERSION`, `main` must point to the same commit, and the tag and Release must be new. These package, worker and installation checks do not replace native GUI acceptance or real model calibration. Windows packages remain unsigned; macOS packages use ad hoc signing without notarization. PyInstaller requires a builder on each target operating system. [PyInstaller manual](https://pyinstaller.org/en/stable/index.html)

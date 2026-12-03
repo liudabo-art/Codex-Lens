@@ -2,13 +2,17 @@
 
 用 10 道可复现的题看看自己的 Claude 或 Codex 中转答对了什么、哪里掉分。有官方 API Key 时，可以和同型号直接对照。[下载桌面端](https://github.com/liudabo-art/Codex-Lens/releases) · [合成示例报告](../docs/EXAMPLE_REPORT.md) · [第一次检测图文教程](../docs/FIRST_CHECK.md) · [反馈问题](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
 
-**0.3.0：** OpenAI/GPT/Codex 与 Anthropic/Claude 并列 P0，DeepSeek 与 Google/Gemini 为 P1。四家均接入独立 120/180 题软件流程：GPT/DeepSeek 保留 `exam-v2`，Claude 为 `claude-exam-v1`，Gemini 为 `gemini-exam-v1`。按确切型号和协议提供已核实的推理选项，不支持时拒绝，不自动降档。旧 v0.2.0 安装包和成绩保留，型号检测仍为实验性。[支持矩阵、试卷与实测边界](../docs/FOUR_FAMILY_DETECTION.md)
+**支持家族。** OpenAI/GPT/Codex 与 Anthropic/Claude 并列 P0，DeepSeek 与 Google/Gemini 为 P1。四家都有独立的 120／180 题考试，GPT/DeepSeek 使用 `exam-v2`，Claude 使用 `claude-exam-v1`，Gemini 使用 `gemini-exam-v1`。推理选项按确切型号和协议提供。型号检测仍为实验性。[支持矩阵、试卷与实测边界](../docs/FOUR_FAMILY_DETECTION.md)
 
-Codex Lens 是在本仓库独立开发的实验性中转检测工具，源自 Token Usage Monitor 检测模块。**0.3.0** 保持 `assessment-v4` 和匿名 v2 报告契约，各家族使用独立注册的考试题集。桌面端与 CLI 共用 Python 核心，`VERSION` 定义安装包版本；公开状态与安装包以 GitHub Releases 为准。[0.3.0 版本说明](../docs/RELEASE_NOTES.md)
+Codex Lens 是独立开发的实验性中转检测工具，源自 Token Usage Monitor 检测模块。**0.4.0** 保持 `assessment-v4` 和匿名 v2 报告契约。桌面端与 CLI 共用 Python 核心，`VERSION` 定义安装包版本。公开状态与安装包以 GitHub Releases 为准。[0.4.0 版本说明](../docs/RELEASE_NOTES.md)
 
 回答三个问题：任务表现是否符合预期、相对可信参考或历史是否变化、证据和复核成本如何。没有真假总分或公开供应商排行榜。**当前没有完成真实校准的型号。**
 
 ## 桌面安装与日常流程
+
+0.4.0 在使用官方对照前检查已知型号退役和自动转路由。报告展示两边的请求条件，并标明服务方上报的型号。符合条件的模型可预览 40 对新题复核，按需为双方临时选用 32,768 输出 token 上限。[Gemini 迁移提醒](../docs/FIRST_CHECK.md) · [开发路线](../docs/DEVELOPMENT_PLAN.md)
+
+打包桌面端启动时检查本仓库的公开 Release。发现新版会显示版本和更新说明，可前往 GitHub 下载或稍后处理。设置中可关闭启动检查，也可以手动检查。从 0.3.0 升级需要手动下载 0.4.0 安装包。[升级说明](../docs/INSTALLATION.md#版本更新提醒--desktop-update-notifications)
 
 Windows、macOS 和 Linux 的包格式和依赖见[安装与兼容性](../docs/INSTALLATION.md)。在 Windows 源码目录中，可在本地构建后双击 `启动桌面端.cmd`。关闭停止后续工作，已发请求仍可能收费。
 

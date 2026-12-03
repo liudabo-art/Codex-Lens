@@ -1,7 +1,9 @@
 """Shared basic/paired/specialist jobs; all calls go through the budget controller."""
+from collections import Counter
 from dataclasses import replace
 import secrets
 
+from .assessment import RESPONSE_ISSUES
 from .suites import cases,SUITES
 from .statistics import compare_paired
 from .transport import EndpointError
@@ -25,7 +27,7 @@ def run_quality(service,monitor,mode,samples,progress,*,seed=None):
             'identity_state':'no_reference','detected_anomaly':False}
     progress.update(result)
     service.set_progress(total)
-    pairs=[]; by_setting=[]; context_rows=[]
+    pairs=[]; by_setting=[]; context_rows=[]; diagnostics=Counter()
     try:
         if paired:
             index,alpha=service.store.next_audit(); result.update(audit_index=index,alpha=alpha)
@@ -43,6 +45,8 @@ def run_quality(service,monitor,mode,samples,progress,*,seed=None):
                     try:
                         response=service._call(configured,case,reference=is_reference,batch=batch)
                         result['response_count']+=1
+                        if response.issue in RESPONSE_ISSUES:
+                            diagnostics['reference' if is_reference else monitor.target.role, response.issue] += 1
                         grade=case.grade(response.text) if response.complete else {'valid':False,'correct':False}
                         values[is_reference]=grade['correct'] if grade['valid'] else None
                         result['invalid_responses']+=not grade['valid']
@@ -74,4 +78,9 @@ def run_quality(service,monitor,mode,samples,progress,*,seed=None):
         return result
     finally:
         service.store.release_batch(batch)
+        if diagnostics:
+            result['response_issues'] = [
+                {'source_kind': source, 'error_code': issue, 'sample_count': count}
+                for (source, issue), count in diagnostics.items()
+            ]
         progress.update(result)

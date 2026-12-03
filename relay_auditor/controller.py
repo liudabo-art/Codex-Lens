@@ -13,12 +13,15 @@ from urllib.parse import urlsplit
 from . import SCHEMA_VERSION
 
 from .protocol import Protocol, PROBE_KINDS, make_case, category, sequence_features, feature_distance,OFFICIAL_ENDPOINTS
+from .protocol import TARGET_OUTPUT_LIMIT
 from .statistics import permutation_audit, compare_paired
 from .storage import Store, BudgetExceeded, safe_snapshot
 from .transport import APIClient, Target, EndpointError
 from .models import display_name as checked_name, model_choices
 from .families import family_for, REFERENCE_FAMILY, usable_reference, reasoning_reference, reference_identity, reference_issue
-from .planning import EXAM_MODE, exam_available, exam_plan
+from .families import OFFICIAL_PRESET_FOR_FAMILY, reference_provider
+from .model_lifecycle import LIFECYCLE_BLOCKERS, lifecycle_for
+from .planning import EXAM_MODE, exam_available, exam_plan, review_monitor, extended_review_available
 from .model_capabilities import supports_parameters, reasoning_catalog
 
 REFERENCE_BLOCKERS = frozenset(('authentication_failed', 'unsupported_parameters', 'reference_model_unavailable'))
@@ -70,7 +73,7 @@ class Monitor:
 
 
 @dataclass(frozen=True, repr=False)
-class ExamApproval:
+class RunApproval:
     target_id: str
     target: Target
     reference: Target | None
@@ -93,8 +96,10 @@ class Service:
         self.catalog_source = None
         self.stop_event = threading.Event()
         self.jobs={}; self.pending=[]; self.current_job=None; self.progress={}; self._latencies=[]
-        self.exam_previews: dict[str, ExamApproval] = {}
-        self.queued_exams: dict[str, ExamApproval] = {}
+        self.exam_previews: dict[str, RunApproval] = {}
+        self.queued_exams: dict[str, RunApproval] = {}
+        self.review_previews: dict[str, RunApproval] = {}
+        self.queued_reviews: dict[str, RunApproval] = {}
         self.local_usage = {'local_status': 'no_data', 'source_kind': 'unknown',
                             'source_attribution': 'unknown_historical_route'}
         self.profiles=profiles
@@ -124,7 +129,7 @@ class Service:
                                     raise ValueError('reference_model_mismatch')
                                 reference = restore_reference(preset_id, secret['official_reference'], row['reference_model'], reference_protocol)
                             except ValueError as error:
-                                reference_error = 'reference_model_retired' if str(error) == 'reference_model_retired' else 'reference_model_unavailable'
+                                reference_error = str(error) if str(error) in LIFECYCLE_BLOCKERS else 'reference_model_unavailable'
                     elif reference_wire and secret.get('reference') and secret.get('legacy_reference_wire', reference_wire) == reference_wire:
                         reference = Target(OFFICIAL_ENDPOINTS[reference_wire], secret['reference'], row['reference_model'],
                                            replace(protocol, wire_api=reference_wire), role='reference')
@@ -216,6 +221,8 @@ class Service:
             if (self.busy or self.monitors.get(alias) is not monitor or monitor.target is not relay
                 or monitor.reference is not previous_reference or monitor.reference_preset != previous_preset):
                 raise ValueError('reference_changed')
+            # A catalog lookup can straddle an announced effective date.
+            official_model(preset_id, relay.model)
             previous = self._stored_keys(monitor, save_credentials)
             updated = {name: key for name, key in previous.items() if name == 'relay'}
             if save_credentials:
@@ -287,6 +294,8 @@ class Service:
         if type(save_credentials) is not bool: raise ValueError('invalid_save_credentials')
         name = checked_name(display_name)
         protocol = protocol or Protocol()
+        if protocol.max_output_tokens > TARGET_OUTPUT_LIMIT:
+            raise ValueError('invalid_output_limit')
         target = Target(base_url, api_key, model, protocol)
         if reference_key and target.role != 'relay': raise ValueError('official_direct')
         reference = configured_reference(protocol, reference_key, reference_model or model, model) if reference_key else None
@@ -324,6 +333,8 @@ class Service:
             protocol = replace(monitor.target.protocol, reasoning_effort=reasoning_effort or None,
                                wire_api=wire_api if wire_api is not None else monitor.target.protocol.wire_api,
                                max_output_tokens=max_output_tokens if max_output_tokens is not None else monitor.target.protocol.max_output_tokens)
+            if protocol.max_output_tokens > TARGET_OUTPUT_LIMIT:
+                raise ValueError('invalid_output_limit')
             target = replace(monitor.target, model=model, protocol=protocol)
             reference = monitor.reference
             expected_reference = model if monitor.reference_follows_model else monitor.reference_model
@@ -343,16 +354,24 @@ class Service:
                 monitor.last_result, monitor.anomalies = None, 0
 
     def ui_snapshot(self):
-        from .reports import explain
+        from .reports import explain_history
         with self.lock:
             snapshot = self.snapshot()
             return snapshot | {
                 'report_cards': self.report_cards(),
-                'history_reports': [explain(row) for row in snapshot['history']],
+                'history_reports': explain_history(snapshot['history']),
+                'extended_review_outputs': {row['source_alias']: extended_review_available(self.monitors[row['source_alias']])
+                                            for row in snapshot['targets'] if row.get('review_available')},
                 'official_presets': self.official_presets(),
                 'display_names':{a:m.display_name for a,m in self.monitors.items()},
                 'model_choices':{a:m.models for a,m in self.monitors.items()},
                 'reasoning_catalog':reasoning_catalog(),
+                'model_lifecycles':{
+                    alias: {
+                        'relay': lifecycle_for(OFFICIAL_PRESET_FOR_FAMILY.get(family_for(m.target.model)), m.target.model),
+                        'reference': lifecycle_for(reference_provider(m), m.reference_model),
+                    } for alias, m in self.monitors.items()
+                },
                 'catalog_models':{row['source_alias']:self.catalog.get(row['source_alias']).models
                                   for row in self.catalog.summary()} if self.catalog else {},
                 'catalog_reasoning':{row['source_alias']:self.catalog.get(row['source_alias']).reasoning_effort
@@ -375,6 +394,7 @@ class Service:
             if self.jobs[job_id]['target_id'] == monitor.target_id:
                 self.jobs[job_id]['state'] = 'cancelled'
                 self.queued_exams.pop(job_id, None)
+                self.queued_reviews.pop(job_id, None)
         self.exam_previews = {key: approval for key, approval in self.exam_previews.items()
                               if approval.target_id != monitor.target_id}
         self.pending = [job_id for job_id in self.pending if self.jobs[job_id]['state'] == 'queued']
@@ -478,6 +498,8 @@ class Service:
             self.pending.clear()
             self.exam_previews.clear()
             self.queued_exams.clear()
+            self.review_previews.clear()
+            self.queued_reviews.clear()
 
     def _begin(self, alias, mode, automatic=False):
         with self.lock:
@@ -501,6 +523,7 @@ class Service:
 
     def _review_candidate(self, monitor):
         from .assessment import VERSION
+        from .comparison_evidence import same_lifecycle_window
         result = monitor.last_result or {}
         if result.get('mode') == EXAM_MODE:
             result = monitor.previous_non_exam_result or {}
@@ -514,7 +537,8 @@ class Service:
                 and result.get('protocol_id') == monitor.target.protocol.identity
                 and result.get('reference_model') == reference.model
                 and result.get('reference_protocol_id') == reference.protocol.identity
-                and result.get('reference_preset') == monitor.reference_preset):
+                and result.get('reference_preset') == monitor.reference_preset
+                and same_lifecycle_window(result)):
             return result
         return None
 
@@ -548,7 +572,20 @@ class Service:
             raise ValueError(status)
         return approval
 
-    def submit(self, alias, mode, samples=None, *, automatic=False,seed=None,expected_requests=None,review_of=None,exam_plan_id=None):
+    def _review_status(self, monitor, approval):
+        if (monitor is None or monitor.target_id != approval.target_id or monitor.target is not approval.target
+                or usable_reference(monitor) is not approval.reference
+                or (self._review_candidate(monitor) or {}).get('job_id') != approval.plan['review_of']):
+            return 'assessment_changed'
+        budget = self.store.budget()
+        if (budget['request_limit'], budget['token_limit']) != approval.limits:
+            return 'assessment_changed'
+        if not self.store.available(approval.plan['required_requests'], approval.plan['estimated_tokens']):
+            return 'budget_exhausted'
+        return 'ok'
+
+    def submit(self, alias, mode, samples=None, *, automatic=False,seed=None,expected_requests=None,review_of=None,exam_plan_id=None,
+               review_plan_id=None):
         from .planning import MODES, assessment_plan
         with self.lock:
             if seed is not None and (type(seed) is not int or not 0<=seed<2**31): raise ValueError('invalid_seed')
@@ -560,6 +597,17 @@ class Service:
             if not monitor.credential_ready: raise ValueError('credential_required')
             if not supports_parameters(monitor.target.model, monitor.target.protocol):
                 raise ValueError('unsupported_parameters')
+            review_approval = None
+            if review_plan_id is not None:
+                if not isinstance(review_plan_id, str) or not review_of or mode != 'assessment' or automatic:
+                    raise ValueError('assessment_changed')
+                review_approval = self.review_previews.pop(review_plan_id, None)
+                if (review_approval is None or review_approval.expires <= time.monotonic()
+                        or review_of != review_approval.plan['review_of'] or samples != review_approval.plan['sample_count']):
+                    raise ValueError('assessment_changed')
+                status = self._review_status(monitor, review_approval)
+                if status != 'ok':
+                    raise ValueError(status)
             approval = None
             if mode == EXAM_MODE:
                 if automatic or seed is not None or review_of is not None:
@@ -583,7 +631,7 @@ class Service:
             if mode == 'assessment':
                 for job_id, job in self.jobs.items():
                     if job['mode'] == mode and job['source_alias'] == alias and job['state'] in ('queued', 'running', 'cancelling'):
-                        if review_of is not None and job.get('review_of') != review_of:
+                        if review_approval is not None or review_of is not None and job.get('review_of') != review_of:
                             raise ValueError('assessment_changed')
                         return job_id
                 if expected_requests is not None and expected_requests != assessment_plan(monitor, samples)['required_requests']:
@@ -593,10 +641,14 @@ class Service:
             self.jobs[job_id]={'job_id':job_id,'source_alias':alias,'target_id':monitor.target_id,'model':monitor.target.model,
                                'protocol_id':monitor.target.protocol.identity,'mode':mode,'sample_count':samples,'task_seed':seed,
                                'state':'queued','automatic':automatic}
+            if mode == 'assessment':
+                self.jobs[job_id]['_paired_at_submission'] = usable_reference(monitor) is not None
             if review_of is not None:
                 self.jobs[job_id]['review_of'] = review_of
             if approval is not None:
                 self.queued_exams[job_id] = approval
+            if review_approval is not None:
+                self.queued_reviews[job_id] = review_approval
             self.pending.append(job_id)
             self._drain()
             return job_id
@@ -606,6 +658,12 @@ class Service:
         while self.pending:
             job_id=self.pending.pop(0); job=self.jobs[job_id]; alias=job['source_alias']; monitor=self.monitors.get(alias)
             approval = self.queued_exams.pop(job_id, None)
+            review_approval = self.queued_reviews.pop(job_id, None)
+            was_paired = job.get('_paired_at_submission') or (approval and approval.plan['comparison'] == 'paired')
+            if job['state'] == 'queued' and monitor is not None and was_paired:
+                if (issue := reference_issue(monitor)) in LIFECYCLE_BLOCKERS:
+                    job.update(state='reference_unavailable', error_code=issue)
+                    continue
             if approval is not None and job['state'] == 'queued':
                 status = self._exam_status(monitor, approval)
                 if status != 'ok':
@@ -617,13 +675,25 @@ class Service:
             if job.get('review_of') and (self._review_candidate(monitor) or {}).get('job_id') != job['review_of']:
                 job['state'] = 'cancelled'
                 continue
+            if review_approval is not None:
+                status = self._review_status(monitor, review_approval)
+                if status != 'ok':
+                    job['state'] = status
+                    continue
             if not supports_parameters(monitor.target.model, monitor.target.protocol):
                 job['state'] = 'unsupported_parameters'
                 continue
-            monitor=self._begin(alias,job['mode'])
+            run_monitor = monitor
+            if review_approval is not None:
+                try:
+                    run_monitor = review_monitor(monitor, review_approval.plan['review_output_limit'])
+                except ValueError:
+                    job['state'] = 'assessment_changed'
+                    continue
+            self._begin(alias,job['mode'])
             self.current_job=job_id; job['state']='running'
             self.progress['job_id']=job_id
-            args = (alias, monitor, job['mode'], job['sample_count'], job['task_seed'], not job['automatic'])
+            args = (alias, run_monitor, job['mode'], job['sample_count'], job['task_seed'], not job['automatic'])
             if approval is not None:
                 args += (approval.plan,)
             threading.Thread(target=self._run, args=args, daemon=True, name='relay-detection').start()
@@ -645,6 +715,7 @@ class Service:
                 if job['state']=='queued':
                     job['state']='cancelled'
                     self.queued_exams.pop(key, None)
+                    self.queued_reviews.pop(key, None)
                 elif key==self.current_job and self.busy:
                     job['state']='cancelling'; self.monitors[job['source_alias']].cancel.set()
             self.pending=[key for key in self.pending if self.jobs[key]['state']=='queued']
@@ -669,10 +740,27 @@ class Service:
         if monitor.cancel.wait(seconds) or self.stop_event.is_set():
             raise Cancelled()
 
-    def estimate(self,alias,mode,samples=None,prices=None,*,comparison=None):
+    def estimate(self,alias,mode,samples=None,prices=None,*,comparison=None,review_of=None,review_output_limit=None):
         from .planning import estimate, assessment_plan
         with self.lock:
             m=self.monitors[alias]
+            if review_of is not None or review_output_limit is not None:
+                if (mode != 'assessment' or not review_of or type(samples) is not int or samples < 40
+                        or (self._review_candidate(m) or {}).get('job_id') != review_of):
+                    raise ValueError('assessment_changed')
+                review = review_monitor(m, review_output_limit)
+                plan = assessment_plan(review, samples) | {'review_of': review_of, 'review_output_limit': review_output_limit}
+                budget = self.store.budget()
+                if not self.store.available(plan['required_requests'], plan['estimated_tokens']):
+                    return plan | {'status': 'budget_exhausted'}
+                now = time.monotonic()
+                self.review_previews = {key: value for key, value in self.review_previews.items() if value.expires > now}
+                if len(self.review_previews) >= 64:
+                    self.review_previews.pop(next(iter(self.review_previews)))
+                plan_id = uuid.uuid4().hex
+                self.review_previews[plan_id] = RunApproval(m.target_id, m.target, usable_reference(m), plan,
+                                                            (budget['request_limit'], budget['token_limit']), now + 600)
+                return plan | {'review_plan_id': plan_id}
             if mode == EXAM_MODE:
                 budget = self.store.budget()
                 plan = exam_plan(m, samples, comparison, budget)
@@ -685,7 +773,7 @@ class Service:
                     self.exam_previews.pop(next(iter(self.exam_previews)))
                 plan_id = uuid.uuid4().hex
                 reference = usable_reference(m) if plan['comparison'] == 'paired' else None
-                self.exam_previews[plan_id] = ExamApproval(m.target_id, m.target, reference, plan,
+                self.exam_previews[plan_id] = RunApproval(m.target_id, m.target, reference, plan,
                                                            (budget['request_limit'], budget['token_limit']), now + 600)
                 return {**plan, 'exam_plan_id': plan_id}
             if mode == 'assessment':
@@ -963,8 +1051,9 @@ class Service:
         except Exception:
             result.update(status='unavailable', error_code='local_error')
         finally:
-            if reference and monitor.reference_error:
-                result['reference_error'] = monitor.reference_error
+            owner = self.monitors.get(alias, monitor)
+            if reference and owner.reference_error:
+                result['reference_error'] = owner.reference_error
             if self.current_job:
                 result['job_id'] = self.current_job
                 review_of = self.jobs[self.current_job].get('review_of')
@@ -987,8 +1076,8 @@ class Service:
             finally:
                 with self.lock:
                     if mode == EXAM_MODE and (monitor.last_result or {}).get('mode') != EXAM_MODE:
-                        monitor.previous_non_exam_result = monitor.last_result
-                    monitor.last_result = safe
+                        owner.previous_non_exam_result = owner.last_result
+                    owner.last_result = safe
                     self.busy, self.running_mode = False, None
                     if self.current_job:
                         self.jobs[self.current_job]['state']='finished' if safe['status']=='ok' else safe['status']

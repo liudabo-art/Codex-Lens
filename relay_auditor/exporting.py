@@ -2,7 +2,7 @@
 from html import escape
 
 from .storage import safe_snapshot
-from .reports import upgrade, explain
+from .reports import upgrade, explain_history
 
 
 def html_report(snapshot):
@@ -13,14 +13,15 @@ def html_report(snapshot):
         return '<p class="' + cls + '">' + escape(str(value)) + '</p>'
 
     cards, rows = [], []
-    for index, row in enumerate(history):
-        brief = explain(row)
+    for index, (row, brief) in enumerate(zip(history, explain_history(history))):
         anchor = 'record-' + str(index)
         title = (row.get('source_alias') or '历史目标') + ' · ' + (row.get('model') or '型号未记录')
         cards.append('<article id="' + anchor + '"><h2>' + escape(title) + '</h2>'
                      + paragraph(brief['evaluated_at'] or '时间未记录', 'muted')
                      + '<h3>' + escape(brief['headline']) + '</h3>'
                      + ''.join(paragraph(brief[key]) for key in ('observed', 'reference_note'))
+                     + ''.join(paragraph(line) for line in brief['comparison_context'])
+                     + (paragraph(brief['comparison_boundary'], 'muted') if brief['comparison_boundary'] else '')
                      + ''.join(paragraph(line) for key in ('coverage', 'diagnostics', 'format_notes') for line in brief[key])
                      + paragraph(brief['next_step'], 'next-step')
                      + paragraph(brief['limitations'], 'muted')

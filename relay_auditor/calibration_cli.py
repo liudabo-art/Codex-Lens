@@ -2,7 +2,7 @@
 import json
 import re
 import uuid
-from .calibration import freeze,read_study,collect_trial,evaluate
+from .calibration import check_collection_lifecycle,collect_trial,evaluate,freeze,read_study
 from .official import restore_reference
 from .protocol import Protocol
 from .storage import checked_path
@@ -41,6 +41,7 @@ def command(args,store=None):
             raise ValueError('study_targets_mismatch')
         if args.scenario not in manifest['scenarios']:
             raise ValueError('invalid_trial')
+        check_collection_lifecycle(manifest)
         store.set_limits(args.request_limit,args.token_limit)
         key=hidden('独立官方校准 API Key（仅固定官方接口，隐藏输入）：')
         primary=restore_reference(manifest['official_preset'],key,manifest['primary_model'],protocol)

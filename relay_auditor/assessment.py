@@ -4,6 +4,7 @@ import re
 import secrets
 
 from .families import family_for, reference_issue, PROFILES, GENERIC
+from .comparison_evidence import comparison_conflict, observe_response
 from .grading import grade_answer, item_result
 from .planning import assessment_plan, ASSESSMENT_MAX_RETRIES, ASSESSMENT_PROMPT_BYTES
 from .statistics import MINIMUM_PAIRED_SAMPLES, compare_paired, spending_alpha
@@ -12,7 +13,8 @@ from .suites import quality_case
 from .transport import EndpointError
 
 VERSION = 'assessment-v4'
-RESPONSE_ISSUES = frozenset(('output_limit', 'stream_interrupted', 'empty_answer', 'response_filtered', 'incomplete_output'))
+RESPONSE_ISSUES = frozenset(('output_limit', 'stream_interrupted', 'empty_answer', 'response_filtered',
+                             'incomplete_output', 'response_refused', 'service_fallback', 'malformed_tool_call'))
 RETRYABLE = frozenset(('network_error', 'stream_interrupted'))
 STOP_REASONS = RETRYABLE | {'authentication_failed', 'unsupported_parameters', 'output_limit'}
 RETRY_DELAYS = (1, 2)
@@ -27,7 +29,7 @@ def assessment_cases(model, samples, seed):
         yield quality_case(tasks[index % len(tasks)], seed + index, difficulty=difficulty), difficulty
 
 
-def assessment_comparison(pairs, planned_pairs, *, alpha=None):
+def assessment_comparison(pairs, planned_pairs, *, alpha=None, blocked=False):
     """Use complete pairs for the test and every planned slot for missingness bounds."""
     pairs = list(pairs)
     comparison = compare_paired(pairs, alpha=spending_alpha(1) if alpha is None else alpha)
@@ -41,6 +43,9 @@ def assessment_comparison(pairs, planned_pairs, *, alpha=None):
         comparison.update(status='incomplete_comparison', loss_bounds=[lower / planned_pairs, upper / planned_pairs])
     elif alpha is None:
         comparison['status'] = 'insufficient_data'
+    if blocked:
+        comparison.update(status='not_comparable', significant=False, p_value=None, accuracy_loss=None)
+        comparison.pop('loss_bounds', None)
     return comparison
 
 
@@ -67,6 +72,7 @@ def run_assessment(service, monitor, samples, result, *, seed=None, recover=Fals
         response_count=0, network_failures=0, invalid_responses=0, retry_requests=0,
         identity_state='not_tested', assessment_tasks=[], assessment_counts=list(counts.values()), response_issues=[],
         item_results=list(items.values()), grading_issues=[],
+        comparison_evidence={source: {} for source in counts},
     )
     diagnostics = Counter()
     grading_diagnostics = Counter()
@@ -137,6 +143,7 @@ def run_assessment(service, monitor, samples, result, *, seed=None, recover=Fals
             return None
         side['response_count'] += 1
         result['response_count'] += 1
+        observe_response(result, side['source_kind'], response)
         issue = response.issue if response.issue in RESPONSE_ISSUES else None
         if not response.complete:
             issue = issue or 'incomplete_output'
@@ -186,7 +193,7 @@ def run_assessment(service, monitor, samples, result, *, seed=None, recover=Fals
                         row['target_correct'] = row.get('target_correct', 0) + int(actual)
         if paired:
             # Descriptive screens and incomplete runs cannot reject, so spend no formal decision budget.
-            if (len(pairs) == len(cases) and len(pairs) >= MINIMUM_PAIRED_SAMPLES
+            if (not comparison_conflict(result) and len(pairs) == len(cases) and len(pairs) >= MINIMUM_PAIRED_SAMPLES
                 and all(ref is not None and actual is not None for ref, actual in pairs)):
                 audit_index, alpha = service.store.next_audit()
         else:
@@ -196,10 +203,13 @@ def run_assessment(service, monitor, samples, result, *, seed=None, recover=Fals
         return result
     finally:
         if paired:
-            comparison = assessment_comparison(pairs, len(cases), alpha=alpha)
+            conflict = comparison_conflict(result)
+            if conflict:
+                result['comparison_conflict'] = conflict
+            comparison = assessment_comparison(pairs, len(cases), alpha=alpha, blocked=bool(conflict))
             result.update(paired_result=comparison, capability_state=comparison['status'],
                           detected_anomaly=comparison['status'] == 'degraded', audit_index=audit_index)
-            if comparison['valid_pairs']:
+            if comparison['valid_pairs'] and not conflict:
                 result['provenance_level'] = 'same_time_official_reference'
         result.update(capability_attempted=target_counts['attempted'], capability_completed=target_counts['response_count'],
                       capability_valid=target_counts['valid'], capability_correct=target_counts['correct'])

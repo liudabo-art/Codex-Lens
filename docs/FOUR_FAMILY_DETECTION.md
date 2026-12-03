@@ -1,8 +1,8 @@
 # 四家检测支持范围 / Four-family detection support
 
-本页描述 **0.3.0 实验性桌面预览**，公开状态与可下载文件以 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases) 为准。旧版 v0.2.0 的安装包和标签保留。模型可以连接、软件流程通过、存在匹配参考、完成真实校准，是不同状态。当前没有已完成真实校准的型号。
+本页描述 **0.4.0 实验性桌面版**。公开状态与可下载文件以 [GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases) 为准。连接、软件流程通过、参考匹配和真实校准各有单独的验收条件。当前没有已完成真实校准的型号。
 
-This page describes the **0.3.0 experimental desktop preview**. Publication status and downloads are recorded by GitHub Releases; v0.2.0 assets and tags are retained. Connectivity, passing synthetic software checks, a matched reference and real model calibration are separate claims. No model is calibrated yet.
+This page describes the **0.4.0 experimental desktop release**. Publication status and downloads are recorded by GitHub Releases. Connectivity, synthetic software checks, matched references and real calibration have separate acceptance criteria. No model has completed calibration.
 
 ## 范围与优先级 / Scope and priority
 
@@ -30,6 +30,10 @@ The registry binds each family to its own paper contract. New native-family pape
 ## 参数、预算与作答 / Parameters, budget and completion
 
 `model_capabilities.py` 按确切型号和协议维护经过官方文档核对的推理参数。模型默认与显式 `none` 不同。未核实型号只提供默认设置，不猜测预算或档位映射。界面过滤可选档位；已保存但不支持的设置保留显示，要求用户选择。参数错误在请求与计费预留前拦截，不换型号、不降档。具体支持与来源见该模块及 [官方参数资料](#parameter-sources--参数资料)。
+
+2026-12-03 候选支持 GPT‑6.2 Astra／Sol 的 Responses 和 Chat Completions，提供 `low`、`medium`、`high`、`xhigh`、`max`；显式 `none` 不可用。Claude 5.5 系列的思考设置按确切型号映射。Gemini 4 Neon 使用原生文本协议和四档思考设置。[OpenAI](https://developers.openai.com/api/docs/guides/deployment-checklist) · [Claude](https://platform.claude.com/docs/en/build-with-claude/effort) · [Gemini](https://aistudio.google.com/docs/whats-new-gemini-4-neon)
+
+`model_lifecycle.py` 随候选发布，按 UTC 日期检查退役和自动转路由。Gemini 2.5 Pro／Flash 自 12 月 1 日失去旧型号官方对照资格，4 Argon 自 12 月 15 日起适用同一规则。Claude Sonnet 4.5 自 11 月 30 日停用，Opus 4.5 的退役日为 2027 年 1 月 22 日。DeepSeek Flash 同一 API 名称下的已知版本变更和 OpenAI `chat-latest` 变更用于分段。界面分别展示文档支持、目录匹配及实际检测状态。[Google 更新](https://aistudio.google.com/docs/changelog#12-01-2026) · [Claude 退役表](https://platform.claude.com/docs/en/about-claude/model-deprecations) · [DeepSeek 型号](https://api-docs.deepseek.com/quick_start/pricing/) · [OpenAI 更新](https://developers.openai.com/api/docs/changelog)
 
 官方参考匹配与实际请求使用同一校验。考试确认绑定家族、题集、卷型、双方型号、协议及输出/推理设置，排队开跑前复查。修改条件或预算需重新预览。
 
