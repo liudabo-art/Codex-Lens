@@ -12,7 +12,7 @@ Try 10 reproducible questions on your Claude or Codex relay and see where it did
 
 *合成界面示例。分数用于说明报告，模型检测结论目前为实验性。*
 
-已有 CC Switch 或 Codex++ 中转配置？导入目标、确认请求量，就可以开始 10 题巡检。也欢迎告诉我们你在哪一步卡住，或哪句报告最难理解。[第一次检测图文教程](docs/FIRST_CHECK.md) · [反馈问题](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
+已有 CC Switch 或 Codex++ 中转配置？导入目标、确认请求量，就可以开始 10 题巡检。也欢迎告诉我们你在哪一步卡住，或哪句报告最难理解。[第一次检测图文教程](docs/FIRST_CHECK.md) · [加入首批试用](https://github.com/liudabo-art/Codex-Lens/issues/1) · [反馈问题](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
 
 ## 可以做什么
 

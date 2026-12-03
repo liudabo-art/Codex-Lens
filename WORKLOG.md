@@ -6,6 +6,7 @@
 - 0.4.0 候选在最新与历史报告提供整份结论或逐题摘要，在导入、检测和考试故障时提供失败摘要。用户本机预览后可分别复制摘要与固定表单网址。摘要字段经过白名单筛选，系统与包版本只进入界面状态。匿名报告 API v2 与离线窗口的网络限制继续适用。
 - Windows 隔离环境 385 项 Python 检查和 27 项前端检查通过。合成浏览器流程验证选题、复制、历史未交卷、导入失败与窄窗。Windows 0.4.0 本地便携构建及冻结 worker 冒烟通过，核对启动器、内置版本、UI 资源与 ZIP 校验值。[验证记录](docs/VERIFICATION.md)
 - 记录试用目标和 12 月每周指标口径。收集真实反馈后按题集和种子复现，月底准备桌面更新。真实模型准确率仍待独立官方校准。[试用与反馈记录](docs/TRIAL_PROGRESS.md)
+- 首页、教程、反馈功能与两份表单已同步 `main`，使用 `liudabo-art` 发布仓库试用招募及 CC Switch 社区展示帖。两处均指向 v0.3.0 试用包与脱敏反馈，后续按实际首测确认和反馈统计。[源码提交](https://github.com/liudabo-art/Codex-Lens/commit/2c9021b3c8dd49f8b611b586f516a0da0ab49a0b) · [项目试用帖](https://github.com/liudabo-art/Codex-Lens/issues/1) · [社区展示帖](https://github.com/farion1231/cc-switch/discussions/10263)
 
 ## 2026-11-15 · 开发交接与 0.3.0 远端交付
 

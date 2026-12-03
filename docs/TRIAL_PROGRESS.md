@@ -4,6 +4,8 @@
 
 公开入口：[下载与示例](../README.md) · [10 题试用教程](FIRST_CHECK.md) · [提交反馈](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
 
+12 月 3 日，首页和反馈表单已上线，试用邀请已发至项目仓库和 CC Switch 的 Show and tell。开始招募后，以试用者主动确认和可复现的问题统计参与情况。[项目试用帖](https://github.com/liudabo-art/Codex-Lens/issues/1) · [CC Switch 社区试用帖](https://github.com/farion1231/cc-switch/discussions/10263)
+
 ## 每周记录
 
 | 截至日期（北京时间） | 最近 14 天独立访客 | 本周新增安装包下载 | 累计自愿确认完成首测 | 累计可复现反馈 |

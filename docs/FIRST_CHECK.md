@@ -24,6 +24,8 @@
 
 **你看到这份报告后，知道下一步该做什么吗？哪句话最难理解？** 如果卡在安装、导入或检测，告诉我们你的系统、版本和卡住的步骤即可。提交前检查内容，分享合成示例或脱敏描述。[在 GitHub 提交反馈](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
 
+完成首测后，欢迎在试用帖留言「已完成首测」，说说你的下一步判断。[试用招募帖](https://github.com/liudabo-art/Codex-Lens/issues/1)
+
 公开试用包 v0.3.0 可直接使用 GitHub 表单。0.4.0 开发候选可从报告或故障界面预览并复制摘要，再在浏览器打开对应表单。 [试用进度](TRIAL_PROGRESS.md)
 
 ## 可转发的试用邀请
