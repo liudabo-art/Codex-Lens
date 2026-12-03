@@ -1,8 +1,8 @@
 # 发布候选 / Release candidates
 
-本项目的 `VERSION` 是安装包版本来源，当前为 0.3.0。本仓库独立管理源码和候选构建。提交、推送、Git 标签和 GitHub Release 需要明确的用户发布任务；文档或版本更新本身不构成授权。普通推送运行合成检查。原生工作流支持手动候选构建与专用发布分支。发布状态与日期以实际 GitHub Release 为准。
+本项目的 `VERSION` 是安装包版本来源。0.4.0 为开发候选，当前公开试用包为 v0.3.0。普通推送运行合成检查，原生工作流支持手动候选构建与专用发布分支。发布状态与日期以实际 GitHub Release 为准。
 
-`VERSION` is the authoritative package version, currently 0.3.0. Commits, pushes, tags and publication require an explicit user task. Manual workflow runs build candidates; release-branch pushes can publish a prerelease after the configured gates. A version or documentation update alone does not authorize publication.
+`VERSION` identifies the package built from source. The 0.4.0 candidate is under development and v0.3.0 is the public trial download. Manual workflow runs build candidates. Release branch pushes publish a prerelease after the configured checks pass.
 
 ## 本机构建
 

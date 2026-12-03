@@ -271,3 +271,14 @@ main section[id], #settings { scroll-margin-top: 16px; }
 .manual-expected{background:#edf6f6;padding:12px;border-radius:8px}
 .history-actions{margin:12px 0}
 #historyRows td:last-child button{margin:3px}
+
+.feedback-entry { margin: 6px 0 0 8px; font-size: 13px; }
+.shared-report > .feedback-entry { margin-left: 0; }
+#feedbackDialog { max-height: calc(100dvh - 30px); overflow: auto; }
+#feedbackDialog label { margin: 10px 0 6px; }
+#feedbackItemField[hidden] { display: none; }
+#feedbackPreview {
+  width: 100%; min-width: 0; max-height: 31dvh; min-height: 90px; resize: vertical;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px;
+  background: #fbfcfd; color: var(--ink); font: 13px/1.5 Consolas, monospace;
+}

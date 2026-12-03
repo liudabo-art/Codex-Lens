@@ -1,5 +1,7 @@
 # Codex Lens · 中转模型质量检测
 
+用 10 道可复现的题看看自己的 Claude 或 Codex 中转答对了什么、哪里掉分。有官方 API Key 时，可以和同型号直接对照。[下载桌面端](https://github.com/liudabo-art/Codex-Lens/releases) · [合成示例报告](../docs/EXAMPLE_REPORT.md) · [第一次检测图文教程](../docs/FIRST_CHECK.md) · [反馈问题](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
+
 **0.3.0：** OpenAI/GPT/Codex 与 Anthropic/Claude 并列 P0，DeepSeek 与 Google/Gemini 为 P1。四家均接入独立 120/180 题软件流程：GPT/DeepSeek 保留 `exam-v2`，Claude 为 `claude-exam-v1`，Gemini 为 `gemini-exam-v1`。按确切型号和协议提供已核实的推理选项，不支持时拒绝，不自动降档。旧 v0.2.0 安装包和成绩保留，型号检测仍为实验性。[支持矩阵、试卷与实测边界](../docs/FOUR_FAMILY_DETECTION.md)
 
 Codex Lens 是在本仓库独立开发的实验性中转检测工具，源自 Token Usage Monitor 检测模块。**0.3.0** 保持 `assessment-v4` 和匿名 v2 报告契约，各家族使用独立注册的考试题集。桌面端与 CLI 共用 Python 核心，`VERSION` 定义安装包版本；公开状态与安装包以 GitHub Releases 为准。[0.3.0 版本说明](../docs/RELEASE_NOTES.md)

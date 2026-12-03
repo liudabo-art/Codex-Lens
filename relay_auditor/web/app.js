@@ -159,14 +159,99 @@
     if (!previous || afterDeletion) return [];
     const seen = new Set((previous.history || []).map(row => row.job_id));
     return (data.history || []).flatMap((row, index) => {
-      const brief = data.history_reports?.[index];
-      return brief && (row.mode === examMode || row.mode === 'assessment' && row.failure_source) && row.job_id && !seen.has(row.job_id)
-        && ['unavailable','budget_exhausted'].includes(row.status) ? [brief] : [];
+      const entry = historyEntry(data, index);
+      return entry && (row.mode === examMode || row.mode === 'assessment' && row.failure_source) && row.job_id && !seen.has(row.job_id)
+        && ['unavailable','budget_exhausted'].includes(row.status) ? [entry] : [];
     });
   }
   function exportSnapshot(data) {
-    const {display_names, model_choices, reasoning_catalog, catalog_models, catalog_reasoning, catalog_wires, desktop, vault_available, settings_status, report_cards, history_reports, official_presets, ...snapshot} = data;
+    const {display_names, model_choices, reasoning_catalog, catalog_models, catalog_reasoning, catalog_wires, desktop, vault_available, settings_status, report_cards, history_reports, official_presets, feedback_environment, ...snapshot} = data;
     return snapshot;
+  }
+  const feedbackCodes = `catalog_not_found unsupported_schema source_unavailable dialog_busy models_unavailable
+    authentication_failed network_error invalid_response redirect_blocked rate_limited http_error remote_error
+    response_too_large credential_required vault_unavailable profiles_unavailable reference_required queue_full
+    credential_too_large_for_vault unsupported_parameters busy invalid_model invalid_endpoint invalid_credential
+    reference_provider_mismatch budget_exhausted assessment_changed exam_changed exam_unsupported invalid_samples
+    batch_budget_is_reserved reference_model_unavailable reference_model_retired output_limit stream_interrupted
+    empty_answer response_filtered incomplete_output answer_format recovered_format invalid_synthetic_case
+    local_error request_failed`.split(/\s+/);
+  const feedbackStages = ['local_service', 'import_configuration', 'import_target', 'model_catalog',
+    'assessment_setup', 'assessment_run', 'exam_setup', 'exam_run'];
+  const feedbackSuites = `assessment-v1 assessment-v2 assessment-v3 assessment-v4 exam-v1 exam-v2
+    claude-exam-v1 gemini-exam-v1 fingerprint-v1 quality-v1 quality-v2 context-v1 legacy-v1`.split(/\s+/);
+  // Keep this disclosure allowlist in sync with grading.SAFE_TEMPLATES.
+  const feedbackTemplates = `gemini_grid_paths gemini_linear_system gemini_congruence gemini_set_expression
+    gemini_stable_sort gemini_histogram_trace gemini_zip_trace gemini_modulo_trace
+    gemini_clamp_repair gemini_chunk_repair gemini_filter_repair gemini_rotation_repair
+    gemini_time_normalization gemini_unit_conversion gemini_csv_records gemini_ranked_ballot
+    gemini_pivot_shape gemini_json_pointer gemini_multilingual_labels gemini_default_shape
+    claude_assignment claude_precedence claude_truth_models claude_interval_choice
+    claude_alias_trace claude_loop_else claude_slice_trace claude_finally_trace
+    claude_lookup_repair claude_window_repair claude_partition_repair claude_merge_repair
+    claude_document_revision claude_policy_exception claude_cross_reference claude_event_retraction
+    claude_instruction_scope claude_projection claude_null_shape claude_quoted_extract
+    constraints constraints_multi code code_branch repair repair_edges structured tool_args document dependency stack slice_repair
+    tier_repair join policy nested tool_plan shortest_path schedule registers state_machine dedup_repair insertion_repair
+    ledger interval_records grouped_shape sparse_shape`.split(/\s+/);
+  const feedbackGrading = `ambiguous_answer duplicate_keys missing_answer missing_fields unexpected_fields answer_type
+    invalid_json nonfinite_number answer_too_large answer_too_deep too_many_candidates`.split(/\s+/);
+  const feedbackSides = ['relay', 'reference', 'official_api'];
+  const feedbackChoice = (value, choices) => choices.includes(value) ? value : undefined;
+  const feedbackNumber = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined;
+  function feedbackItems(record) {
+    if (!Array.isArray(record?.item_results)) return [];
+    return record.item_results.slice(0, 400).flatMap(item => {
+      const question = feedbackNumber(item?.question_number, 1, 200);
+      const side = feedbackChoice(item?.source_kind, feedbackSides);
+      if (!question || !side || !feedbackNumber(item?.attempts, 1, 3)) return [];
+      return [{
+        question_number:question, source_kind:side,
+        template:feedbackChoice(item.template, feedbackTemplates),
+        seed:feedbackNumber(item.seed, 0, 2 ** 31 + 199),
+        difficulty:feedbackNumber(item.difficulty, 1, 4),
+        correct:typeof item.correct === 'boolean' ? item.correct : undefined,
+        format_state:typeof item.correct === 'boolean' || item.error_code === 'answer_format'
+          ? feedbackChoice(item.format_state, ['valid', 'answer_format', 'recovered_format']) : undefined,
+        grading_issue:feedbackChoice(item.grading_issue, feedbackGrading),
+        error_code:feedbackChoice(item.error_code, feedbackCodes)
+      }];
+    });
+  }
+  function feedbackSummary(environment={}, record={}, failure=null, itemIndex=null) {
+    const stage = feedbackChoice(failure?.stage, feedbackStages);
+    const items = feedbackItems(record);
+    const item = failure
+      ? items.find(row => row.question_number === record.failure_question && row.source_kind === record.failure_source)
+      : items[feedbackNumber(itemIndex, 0, 399)];
+    const paired = record.paired_result;
+    const pairs = feedbackNumber(paired?.valid_pairs, 1, 200);
+    const valid = feedbackNumber(record.capability_valid, 1, 200);
+    const scores = !failure ? {
+      valid_pairs:pairs,
+      target_correct:feedbackNumber(paired?.target_correct, 0, pairs),
+      reference_correct:feedbackNumber(paired?.reference_correct, 0, pairs),
+      relay_valid:valid,
+      relay_correct:feedbackNumber(record.capability_correct, 0, valid)
+    } : null;
+    const info = {
+      os:feedbackChoice(environment.system, ['windows', 'macos', 'linux', 'other']) || 'unknown',
+      app_version:typeof environment.version === 'string' && /^[0-9]{1,5}(?:\.[0-9]{1,5}){2}(?![\s\S])/.test(environment.version)
+        ? environment.version : 'unknown',
+      stage,
+      mode:feedbackChoice(record.mode, ['assessment', examMode, 'screen', 'quality', 'quality_audit', 'context',
+        'reasoning', 'baseline', 'identity_audit', 'capability_audit']),
+      error_code:failure ? feedbackChoice(failure.code, feedbackCodes) || 'request_failed' : undefined,
+      suite_version:feedbackChoice(record.suite_version, feedbackSuites),
+      model_family:feedbackChoice(record.model_family, Object.keys(familyNames).concat('unknown')),
+      task_seed:feedbackNumber(record.task_seed, 0, 2 ** 31 - 1),
+      task_count:feedbackNumber(record.task_count, 1, 200),
+      failure_source:failure ? feedbackChoice(record.failure_source, feedbackSides) : undefined,
+      failure_question:failure ? feedbackNumber(record.failure_question, 1, 200) : undefined,
+      scores:scores && Object.values(scores).some(value => value !== undefined) ? scores : undefined,
+      item
+    };
+    return JSON.stringify(info, null, 2);
   }
   function reasoningOptions(current, model, wire, catalog={}) {
     const id = model || '';
@@ -209,12 +294,13 @@
   const exported = {formatCount, identityLabel, intervalSeconds, estimateRequests, exportSnapshot, qualityText, referenceSummary, targetLabel, pairedReviewSummary, selectedTarget, reportView, historyEntry, requestSummary, assessmentProgress, newAssessmentFailures, examEstimateView, runLabel, historyMatches, historySelection};
   exported.pruneDeletedHistory = pruneDeletedHistory;
   exported.reasoningOptions = reasoningOptions;
+  exported.feedbackSummary = feedbackSummary;
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
   const $ = id => document.getElementById(id);
-  function renderReport(container, brief) {
+  function renderReport(container, brief, record) {
     const view = reportView(brief);
-    const signature = JSON.stringify(view);
+    const signature = JSON.stringify([view, record?.record_id]);
     if (container.dataset.report === signature) return;
     container.dataset.report = signature;
     // Preserve disclosure state across polling; every dynamic value is text.
@@ -256,17 +342,74 @@
       text(details, 'summary', '专业详情'); text(details, 'p', view.identity);
       [...view.details, ...view.task_details].forEach(line => text(details, 'p', line)); container.append(details);
     }
+    if (brief && record) {
+      const failure = ['unavailable', 'budget_exhausted'].includes(record.status) ? runFailure(record) : null;
+      container.append(feedbackButton(failure ? '反馈这个故障' : '反馈这道题或这份结论', record, failure));
+    }
   }
   function openHistoryReport(entry) {
     $('historyReportTitle').textContent = '历史报告 · ' + (entry.record.source_alias || '历史目标') + ' · ' + (entry.record.model || '');
-    renderReport($('historyReportContent'), entry.report);
+    renderReport($('historyReportContent'), entry.report, entry.record);
     $('historyReportDialog').showModal();
   }
   let state = null, pollRequest = null, pollTimer = null, noticeId = null, audit = null, catalogSignature = '', desktopNotifications = false;
   let selectedHistory = new Set(), historyDeleteScope = null, historyDeleting = false, deletionRefreshPending = false;
   let referenceTargetId = null, deleteTargetId = null, selectedTargetId = null;
   const targetPicker = $('targetPicker'), targetPickerField = $('targetPickerField');
-  function message(text, error) { $('message').textContent = text; $('message').classList.toggle('error', Boolean(error)); }
+  function runFailure(record) {
+    return {stage:record.mode === examMode ? 'exam_run' : 'assessment_run', code:record.error_code || record.status};
+  }
+  function feedbackButton(label, record, failure) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'feedback-entry';
+    button.textContent = label;
+    button.addEventListener('click', () => openFeedback(record, failure));
+    return button;
+  }
+  function showFailure(node, text, stage, code) {
+    node.textContent = text;
+    node.append(feedbackButton('反馈这个故障', {}, {stage, code}));
+  }
+  function message(text, error, stage, code) {
+    const node = $('message');
+    if (error && stage) showFailure(node, text, stage, code);
+    else node.textContent = text;
+    node.classList.toggle('error', Boolean(error));
+  }
+  function openFeedback(record, failure) {
+    const dialog = $('feedbackDialog');
+    const picker = $('feedbackItem');
+    const items = failure ? [] : feedbackItems(record);
+    $('feedbackTitle').textContent = failure ? '反馈这个故障' : '反馈这道题或这份结论';
+    picker.replaceChildren(new Option('整份结论', ''));
+    items.forEach((item, index) => {
+      const side = sideNames[item.source_kind];
+      picker.add(new Option(`第 ${item.question_number} 题 · ${side}`, String(index)));
+    });
+    $('feedbackItemField').hidden = !items.length;
+    const preview = () => {
+      $('feedbackPreview').value = feedbackSummary(state?.feedback_environment, record, failure, picker.value ? Number(picker.value) : null);
+      $('feedbackCopyStatus').textContent = '';
+    };
+    picker.onchange = preview;
+    $('feedbackIssueUrl').value = 'https://github.com/liudabo-art/Codex-Lens/issues/new?template='
+      + (failure ? 'bug-report.yml' : 'report-feedback.yml');
+    preview();
+    if (!dialog.open) dialog.showModal();
+  }
+  async function copyFeedbackField(field, copied) {
+    try {
+      await navigator.clipboard.writeText(field.value);
+      $('feedbackCopyStatus').textContent = copied;
+    } catch (_) {
+      field.focus();
+      field.select();
+      $('feedbackCopyStatus').textContent = '已选中文本，请使用系统复制快捷键。';
+    }
+  }
+  $('copyFeedbackPreview').addEventListener('click', () => copyFeedbackField($('feedbackPreview'), '已复制摘要。'));
+  $('copyFeedbackIssueUrl').addEventListener('click', () => copyFeedbackField($('feedbackIssueUrl'), '已复制表单网址。'));
   async function post(route, data) {
     const response = await fetch(route, {method:'POST', headers:{'Content-Type':'application/json','X-Relay-Request':'1'}, body:JSON.stringify(data), cache:'no-store'});
     const result = await response.json();
@@ -288,12 +431,16 @@
     budget_exhausted:'本轮预估超过剩余预算。请调整下方每日预算或稍后再测。',
     assessment_changed:'检测设置已变化，请查看更新后的请求量再开始。',
     exam_changed:'考试条件或预算已变化，请重新估算并确认。',
-    exam_unsupported:'能力考试仅支持 GPT / Codex 和 DeepSeek 中转。',
+    exam_unsupported:'当前目标不支持能力考试。请检查是否为 GPT / Codex、Claude、DeepSeek 或 Gemini 中转。',
     invalid_samples:'请选择 120 题标准卷或 180 题加长卷。',
     batch_budget_is_reserved:'其他任务已预留预算。请提高额度或等待任务结束。'};
   async function action(route, data, success) {
     try { const result = await post(route, data); message(result.cancelled ? '已取消选择，配置保持不变。' : success || '已更新'); await poll(); return result; }
-    catch (error) { message(errors[error.message] || '操作未完成。请检查输入、目标状态及是否已有检测正在运行。', true); return null; }
+    catch (error) {
+      const stage = {catalog:'import_configuration', 'desktop/catalog':'import_configuration', catalog_select:'import_target', models:'model_catalog'}[route];
+      message(errors[error.message] || '操作未完成。请检查输入、目标状态及是否已有检测正在运行。', true, stage, error.message);
+      return null;
+    }
   }
   async function busy(button, work) {
     if (button.dataset.pending) return;
@@ -484,7 +631,7 @@
         }
         const plan = await post('estimate', {source_alias:target.source_alias,mode:'assessment'});
         if (plan.status !== 'ok') {
-          feedback.textContent = errors[plan.status] || '当前设置暂时无法开始检测。';
+          showFailure(feedback, errors[plan.status] || '当前设置暂时无法开始检测。', 'assessment_setup', plan.status);
           return;
         }
         if (plan.required_requests !== current.assessment_plan.required_requests) {
@@ -496,7 +643,7 @@
         feedback.textContent = '已提交检测，正在等待结果。';
         await poll();
       } catch (error) {
-        feedback.textContent = errors[error.message] || '暂时无法提交检测，请检查本机服务后重试。';
+        showFailure(feedback, errors[error.message] || '暂时无法提交检测，请检查本机服务后重试。', 'assessment_setup', error.message);
       }
     }));
     const examButton = card.querySelector('.start-exam');
@@ -529,7 +676,7 @@
         feedback.hidden = true;
         openExam(updated);
       } catch (error) {
-        feedback.textContent = errors[error.message] || '暂时无法打开考试，请检查本机服务后重试。';
+        showFailure(feedback, errors[error.message] || '暂时无法打开考试，请检查本机服务后重试。', 'exam_setup', error.message);
       }
     }));
     credentialForm.addEventListener('submit', event => {
@@ -628,7 +775,7 @@
       }
       const r = target.last_result;
       const brief = data.report_cards?.[target.source_alias];
-      renderReport(card.querySelector('.shared-report'), brief);
+      renderReport(card.querySelector('.shared-report'), brief, r);
       card.querySelector('.review-context').textContent = pairedReviewSummary(r, data.history || []);
       card.querySelector('.review-actions').hidden = !target.review_available || !target.credential_ready || Boolean(job || running);
       const presets = data.official_presets || [];
@@ -768,9 +915,10 @@
       const dialog = $('assessmentFailureDialog');
       const messages = $('assessmentFailureMessages');
       if (!dialog.open) messages.replaceChildren();
-      failures.forEach(brief => {
+      failures.forEach(({record, report:brief}) => {
         const line = document.createElement('p');
         line.textContent = [brief.headline, ...(brief.diagnostics || []), brief.next_step].filter(Boolean).join('。');
+        line.append(feedbackButton('反馈这个故障', record, runFailure(record)));
         messages.append(line);
       });
       if (!dialog.open) dialog.showModal();
@@ -913,7 +1061,7 @@
         if (!response.ok) throw new Error();
         return response.json();
       }).then(render).catch(() => {
-        message('本机服务连接已断开。请确认启动窗口仍在运行。', true);
+        message('本机服务连接已断开。请确认启动窗口仍在运行。', true, 'local_service', 'network_error');
       }).finally(() => {
         pollRequest = null;
         clearTimeout(pollTimer);
@@ -1074,7 +1222,8 @@
   const readCatalog = (button,auto) => busy(button,async () => {
     $('catalogStatus').textContent = auto ? '正在查找并只读加载配置…' : '正在打开文件选择窗口，请选择配置或取消…';
     const result = await action('desktop/catalog',{source:$('catalogForm').elements.source.value,auto},'供应商目录已读取，请在下方选择模型、填写名称后导入或测试。');
-    $('catalogStatus').textContent = $('message').textContent;
+    // Only copy the status text. The feedback control stays on the notice.
+    $('catalogStatus').textContent = $('message').firstChild?.textContent || '';
     return result;
   });
   $('chooseCatalog').addEventListener('click', event => readCatalog(event.currentTarget,false));
@@ -1135,7 +1284,8 @@
         examBudget.hidden = examBudget.disabled = false;
       } else if (!view.planId) {
         const hint = plan.status === 'reference_required' ? '当前无法匹配官方参考，请检查参考设置，或选择只考中转。' : errors[plan.status];
-        $('examEstimate').textContent += ' ' + (hint || '当前无法生成考试计划，请重新估算。');
+        const summary = $('examEstimate').textContent;
+        showFailure($('examEstimate'), summary + ' ' + (hint || '当前无法生成考试计划，请重新估算。'), 'exam_setup', plan.status);
         examRetry.hidden = false;
       } else {
         examApproval = {input, planId:view.planId};
@@ -1143,7 +1293,7 @@
       }
     } catch (error) {
       if (sequence !== examSequence || !examDialog.open) return;
-      $('examEstimate').textContent = errors[error.message] || '无法估算考试，请确认本机服务后重试。';
+      showFailure($('examEstimate'), errors[error.message] || '无法估算考试，请确认本机服务后重试。', 'exam_setup', error.message);
       examRetry.hidden = false;
     }
   }
@@ -1191,7 +1341,7 @@
       message('已提交能力考试，可在任务队列查看进度。');
       await refreshState();
     } catch (error) {
-      $('examEstimate').textContent = errors[error.message] || '考试提交未完成，请重新估算。';
+      showFailure($('examEstimate'), errors[error.message] || '考试提交未完成，请重新估算。', 'exam_setup', error.message);
       examRetry.hidden = false;
     } finally {
       examApproval = null;

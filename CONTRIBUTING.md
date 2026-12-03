@@ -2,6 +2,8 @@
 
 Codex Lens 在此独立开发。修改检测、界面、协议或报告时，可在个人开发分支提交 PR。请说明改动覆盖的模型家族、协议和证据范围，并附可复现的合成用例。
 
+报告故障或题目争议时，请选择对应的 GitHub 表单。使用版本、阶段、错误类别或题集和种子复现，原始报告和私人数据留在本机。[提交反馈](https://github.com/liudabo-art/Codex-Lens/issues/new/choose) · [试用记录与处理流程](docs/TRIAL_PROGRESS.md)
+
 接手现有工作先读[开发交接与当前进度](docs/DEVELOPER_HANDOFF.md)，再核对 [WORKLOG](WORKLOG.md)、[验证记录](docs/VERIFICATION.md)和[开发路线](docs/DEVELOPMENT_PLAN.md)。每完成一个可验收单元，同步实际结果、限制与下一步，不把计划写成完成记录。
 
 ## 本地验证

@@ -4,7 +4,8 @@
 
 ## 未发布 / Unreleased
 
-后续变更在此记录。 / Future changes will be recorded here.
+- 启动首批用户试用。首页直达安装包、合成报告与 10 题教程，新增故障及题目／报告 Issue 表单。 / Trial downloads, sample report, quick start and two feedback forms.
+- 0.4.0 开发候选的报告和故障界面可预览及复制本机生成的反馈摘要。 / The 0.4.0 candidate previews and copies local feedback summaries for reports and failures.
 
 ## 0.3.0 四家完整检测与研究证据 / Four-family exams and research evidence
 

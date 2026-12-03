@@ -12,6 +12,7 @@ hidden = {
 }[sys.platform]
 ui = Analysis([str(root/'desktop.py')], pathex=[str(root)],
               datas=[(str(root/'relay_auditor/web'), 'relay_auditor/web'),
+                     (str(root/'VERSION'), '.'),
                      (str(root/'assets/codex-lens.png'), 'assets')],
               hiddenimports=hidden,
               excludes=excludes, binaries=[], hookspath=[], runtime_hooks=[], noarchive=False)

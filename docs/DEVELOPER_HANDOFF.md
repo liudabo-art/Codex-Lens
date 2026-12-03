@@ -1,5 +1,7 @@
 # 开发交接与当前进度 / Developer handoff
 
+2026-12-03 开始首批用户试用。招募目标、每周四项指标、按种子复现和月底发布节奏见 [试用与反馈记录](TRIAL_PROGRESS.md)。技术校准与用户试用各有独立验收。
+
 更新日期：**2026-11-15**。本页是接手工作的起点；逐次完成记录见 [WORKLOG](../WORKLOG.md)，实际检查见 [VERIFICATION](VERIFICATION.md)，用户可见变化见 [CHANGELOG](../CHANGELOG.md)。修改前先读 [AGENTS](../AGENTS.md) 与 [SECURITY](../SECURITY.md)。
 
 English summary: the 0.3.0 software baseline supports dedicated GPT/Codex, Claude, DeepSeek and Gemini exams. Software checks and research evidence tooling are complete; real model calibration still requires authorized official access and budgets. OpenAI and Anthropic are co-P0. This independent repository will integrate with Token Usage Monitor through the anonymous v2 contract. Verify publication independently; a local commit is not a published Release.
@@ -7,7 +9,7 @@ English summary: the 0.3.0 software baseline supports dedicated GPT/Codex, Claud
 ## 1. 接手时先确认版本
 
 - 开发主体是 **[liudabo-art/Codex-Lens](https://github.com/liudabo-art/Codex-Lens)**，独立于 Token 监视器主项目。
-- 当前安装包源码版本为 **0.3.0**，以根目录 [VERSION](../VERSION) 为准。发布源码提交为 [`5038acb`](https://github.com/liudabo-art/Codex-Lens/commit/5038acb62bb1137b5a99c0d48171baacd8193030)，作者为 `liudabo-art`；`main` 与版本发布分支已核对一致。
+- 当前开发候选为 **0.4.0**，首批公开试用使用 v0.3.0。安装包源码版本以根目录 `VERSION` 为准。v0.3.0 发布源码由 `liudabo-art` 提交。 [VERSION](../VERSION) · [`5038acb`](https://github.com/liudabo-art/Codex-Lens/commit/5038acb62bb1137b5a99c0d48171baacd8193030)
 - **0.3.0 已于北京时间 2026-11-15 12:43:39 公开为实验性预发布。** [五目标原生构建及发布](https://github.com/liudabo-art/Codex-Lens/actions/runs/43676237351)与[版本分支合成检查](https://github.com/liudabo-art/Codex-Lens/actions/runs/43676237353)通过；[Release](https://github.com/liudabo-art/Codex-Lens/releases/tag/v0.3.0)的 8 个安装／便携包、校验文件及标签来源已核对。后续交接文档提交与安装包源码分别管理，复现安装包请使用该标签。
 - 0.2.0 的标签、安装包及历史成绩保留。安装包版本、题集版本、匿名 API 版本分别管理，不能一并重标。
 

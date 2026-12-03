@@ -2,15 +2,17 @@
 
 # Codex Lens · 中转模型检测器
 
-用可复现的合成题检测中转 API。没有官方 Key 时，可以看各题型表现、响应故障和同一目标的历史变化。有匹配的官方 API Key 时，用同一批题比较中转与官方模型，报告同时给出答对数、分差和证据范围。
+**你的 Claude 或 Codex 中转，今天的表现怎么样？** 用一套可复现的题目看看它答对了什么、哪里掉分。有官方 API Key 时，还可以和同型号直接对照。
 
-Codex Lens evaluates relay APIs with reproducible tasks. Run a standalone capability check, or compare the relay with a matching official model. Reports distinguish observed scores, service failures and the strength of the evidence.
+**[下载 Windows x64 版](https://github.com/liudabo-art/Codex-Lens/releases/download/v0.3.0/Relay-Auditor-0.3.0-windows-x64-Setup.exe)** · **[选择 macOS / Linux 版](https://github.com/liudabo-art/Codex-Lens/releases)** · **[先看一份示例报告](docs/EXAMPLE_REPORT.md)**
 
-**0.3.0 实验性桌面预览 · 四家完整考试 · 匿名接口 v2。** OpenAI/GPT/Codex、Anthropic/Claude、DeepSeek、Google/Gemini 均支持手动 120／180 题考试和匹配官方同题对照。各平台发布构建以 CI 和 Release 资产为准；型号级误报率与检出率仍待真实校准。
+Try 10 reproducible questions on your Claude or Codex relay and see where it did well or lost points. An official API key lets you run the same questions on the matching official model. [English guide](README/README.md)
 
-**本版重点：** Claude／Gemini 独立试卷、确切型号参数匹配、考试确认校验，以及可复算成绩和失败结果的校准工具。OpenAI／Anthropic 并列优先，当前无已校准型号。旧 v0.2.0 标签及成绩保留。[支持矩阵与证据边界](docs/FOUR_FAMILY_DETECTION.md)
+![合成演示：中转 6/10，官方 9/10，建议先预览请求量再决定是否复核](assets/first-check-report.png)
 
-![检测工作台，使用合成示例](assets/workbench-demo.png)
+*合成界面示例。分数用于说明报告，模型检测结论目前为实验性。*
+
+已有 CC Switch 或 Codex++ 中转配置？导入目标、确认请求量，就可以开始 10 题巡检。也欢迎告诉我们你在哪一步卡住，或哪句报告最难理解。[第一次检测图文教程](docs/FIRST_CHECK.md) · [反馈问题](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
 
 ## 可以做什么
 
@@ -27,7 +29,7 @@ Codex Lens evaluates relay APIs with reproducible tasks. Run a standalone capabi
 
 ## 桌面下载
 
-[GitHub Releases](https://github.com/liudabo-art/Codex-Lens/releases) · [平台选择与安装](docs/INSTALLATION.md) · [0.3.0 说明](docs/RELEASE_NOTES.md)
+[所有版本与安装包](https://github.com/liudabo-art/Codex-Lens/releases) · [平台选择与安装](docs/INSTALLATION.md) · [版本说明](docs/RELEASE_NOTES.md)
 
 ## 快速开始
 
@@ -47,6 +49,7 @@ Windows 源码桌面端可按[安装指南](docs/INSTALLATION.md)准备隔离环
 - [技术与数学原理](Technical-Documentation-Principles-of-Mathematics-Transfer-Station-Inspection.md) · [方法与校准](docs/METHODS.md)
 - [贡献指南](CONTRIBUTING.md) · [开发路线](docs/DEVELOPMENT_PLAN.md) · [文件指南](FILE_GUIDE.md) · [变更记录](CHANGELOG.md) · [验证记录](docs/VERIFICATION.md)
 - [开发者交接与下一步](docs/DEVELOPER_HANDOFF.md) · [工作进度记录](WORKLOG.md)
+- [首批试用进度](docs/TRIAL_PROGRESS.md)
 - [CLI、Python 与接入契约](docs/EXTENDING.md) · [安全与隐私](SECURITY.md) · [MIT 许可证](LICENSE)
 
 ## 与 Token 监视器的关系

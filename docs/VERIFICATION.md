@@ -1,5 +1,11 @@
 # 验证记录 / Verification
 
+## 2026-12-03 首批试用与 0.4.0 本地候选
+
+- Windows／Python 3.13 运行 `python -B -m unittest discover -s tests -v`，385 项通过，178.107 秒。`node tests/test_dashboard.cjs` 27 项通过。覆盖反馈字段白名单、选定题目、异常输入，以及界面元数据与匿名 API 的边界。手册内容更新后另跑两项资源检查，通过。
+- Edge／Playwright 在隔离回环服务上验证报告和历史反馈、选题与剪贴板、未交卷侧别和题号、模拟导入错误及 390px 窄窗。页面没有错误或外部请求。教程截图使用实际界面与模拟答卷，20 次基础请求均由本地合成客户端回答。
+- `python -B build_tools/build.py --portable-only` 生成 Windows 0.4.0 候选，冻结 worker 和资源冒烟通过。启动入口指向候选；内置版本、JS／HTML／CSS／手册及 ZIP SHA-256 核对通过。公开试用包为 v0.3.0，完整原生 GUI 与真实模型校准分别验收。
+
 ## 2026-11-15 0.3.0 发布与开发交接
 
 - 安装包源码为 [`5038acb62bb1137b5a99c0d48171baacd8193030`](https://github.com/liudabo-art/Codex-Lens/commit/5038acb62bb1137b5a99c0d48171baacd8193030)，作者 `liudabo-art`。经固定仓库 Git 数据接口上传的全部 blob／tree 与本机已审阅提交完全一致；元数据序列化不影响代码。`v0.3.0` 标签和版本分支均核对指向该提交，旧版标签保留。

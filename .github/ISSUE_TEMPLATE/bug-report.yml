@@ -1,0 +1,45 @@
+name: 安装或运行故障 / Bug report
+description: 反馈安装、导入、模型连接或检测中断 / Report an install, import, connection, or run problem
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues 公开可见。请只填写可公开的复现信息，去掉 Key、中转地址、私有供应商名称、账号标识、本地路径、原始回答和完整日志。
+        Issues are public. Share only sanitized steps. Remove keys, endpoint URLs, private provider names, account identifiers, local paths, raw answers, and logs.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 在哪一步遇到问题？ / Where did it happen?
+      options:
+        - 安装或启动 / Install or launch
+        - 导入或添加目标 / Import or add target
+        - 连接或官方匹配 / Connect or match reference
+        - 检测中途 / During a check
+        - 其他 / Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统与应用版本 / OS and app version
+      description: 安装失败时可填写下载包的版本。 / For install failures, use the version shown on the download.
+      placeholder: Windows 11 x64, 0.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤与结果 / Steps and results
+      description: 写下操作顺序、实际结果和预期结果。如界面有错误类别，请附上类别。 / List your steps, what happened, and what you expected. Include the error category if shown.
+      placeholder: |
+        1. 操作步骤 / Steps
+        2. 实际结果 / Actual result
+        3. 预期结果 / Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 脱敏摘要（可选） / Sanitized summary (optional)
+      description: 如果桌面端提供反馈摘要，检查后粘贴到这里。 / If the app offers a feedback summary, review it before pasting it here.
+      render: text

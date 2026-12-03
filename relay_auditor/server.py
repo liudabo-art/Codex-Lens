@@ -11,12 +11,14 @@ from .transport import APIClient, Target, EndpointError
 from .planning import MODES
 from .families import family_for, REFERENCE_FAMILY
 from .manual import MANUAL_ROUTES
+from .runtime import feedback_environment
 
 
 def make_server(service, *, desktop=None):
     session_path = '/' + secrets.token_urlsafe(32) + '/'
     assets = Path(__file__).with_name('web')
     observers = []
+    feedback_context = feedback_environment()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -53,7 +55,8 @@ def make_server(service, *, desktop=None):
                 return self.reply(403, {'ok': False})
             route = self.path[len(session_path):]
             if route == 'state':
-                return self.reply(200, service.ui_snapshot() | {'desktop': desktop is not None})
+                return self.reply(200, service.ui_snapshot() | {'desktop': desktop is not None,
+                                                                'feedback_environment': feedback_context})
             if route == 'assessment':
                 return self.reply(200, service.snapshot())
             if route == 'usage':

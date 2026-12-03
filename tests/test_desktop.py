@@ -77,6 +77,14 @@ class DesktopRuntimeTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(state['targets'], [])
             self.assertTrue(state['desktop'])
+            self.assertEqual(state['feedback_environment'], {
+                'system': {'win32': 'windows', 'darwin': 'macos', 'linux': 'linux'}.get(sys.platform, 'other'),
+                'version': (Path(__file__).resolve().parents[1] / 'VERSION').read_text(encoding='ascii').strip(),
+            })
+            connection.request('GET', session.server.session_path+'assessment')
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertNotIn('feedback_environment', json.loads(response.read()))
             connection.close()
             session.close(); session.close()
             self.assertTrue(session.service.stop_event.is_set())

@@ -1,0 +1,32 @@
+name: 题目或报告反馈 / Question or report feedback
+description: 反馈题目歧义、评分疑问或报告难懂之处 / Flag an ambiguous question, a score, or an unclear conclusion
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues 公开可见。请用自己的话说明问题。请去掉 Key、中转地址、私有供应商名称、账号标识、本地路径、原始回答和完整日志。
+        Issues are public. Describe the problem in your own words. Remove keys, endpoint URLs, private provider names, account identifiers, local paths, raw answers, and logs.
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 反馈哪一部分？ / Which part needs attention?
+      options:
+        - 题目表达 / Question wording
+        - 评分或分项 / Scoring or breakdown
+        - 报告结论或下一步 / Conclusion or next steps
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 看到什么？希望怎样改？ / What did you see and what should change?
+      description: 指出有疑问的评分标记、难懂的文字或具体复现步骤。 / Point to the score label, unclear wording, or steps that reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 脱敏摘要（可选） / Sanitized summary (optional)
+      description: 检查后粘贴桌面端生成的摘要，或填写应用版本、题集版本、模板、种子和评分标记中已知的项。 / Review and paste the in-app summary, or list the app version, suite, template, seed, and score label you know.
+      render: text

@@ -158,5 +158,19 @@
     <button autofocus>知道了</button>
   </form>
 </dialog>
+<dialog id="feedbackDialog" aria-labelledby="feedbackTitle">
+  <form method="dialog">
+    <h2 id="feedbackTitle">预览反馈摘要</h2>
+    <p>确认摘要后复制到 GitHub 表单，并补充发生了什么或你认为应如何评分。</p>
+    <label id="feedbackItemField" hidden>关联题目<select id="feedbackItem"></select></label>
+    <label>反馈摘要<textarea id="feedbackPreview" rows="10" readonly></textarea></label>
+    <button id="copyFeedbackPreview" type="button">复制摘要</button>
+    <label>GitHub 反馈表单<input id="feedbackIssueUrl" type="text" readonly></label>
+    <button id="copyFeedbackIssueUrl" type="button">复制表单网址</button>
+    <p class="muted">在浏览器打开表单网址，把摘要粘贴到「本地反馈摘要」一栏。请勿附上 API Key、私人地址、完整日志或模型原始回答。</p>
+    <p id="feedbackCopyStatus" class="dialog-feedback" role="status"></p>
+    <div class="actions"><button autofocus>关闭</button></div>
+  </form>
+</dialog>
 </body>
 </html>

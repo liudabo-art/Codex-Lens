@@ -1,10 +1,21 @@
 """Fixed runtime locations and worker entry; no parent-project imports."""
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 from .storage import checked_path
+
+
+def feedback_environment():
+    system = {'win32': 'windows', 'darwin': 'macos', 'linux': 'linux'}.get(sys.platform, 'other')
+    root = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1]
+    try:
+        version = (root / 'VERSION').read_text(encoding='ascii').strip()
+    except (OSError, UnicodeError):
+        version = ''
+    return {'system': system, 'version': version if re.fullmatch(r'[0-9]{1,5}(?:\.[0-9]{1,5}){2}', version) else None}
 
 
 def data_directory(*, desktop=False):

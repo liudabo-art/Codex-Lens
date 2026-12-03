@@ -9,6 +9,8 @@
 | VERSION / .github/workflows/ | 独立安装包版本、推送时合成检查；五目标原生构建及校验通过后发布实验版 |
 | WORKLOG.md / docs/VERIFICATION.md | 完成的工作、实际验证及未验证范围 |
 | docs/DEVELOPER_HANDOFF.md | 接手入口：当前阶段、源码基线、关键约束、复现命令与下一步验收 |
+| docs/FIRST_CHECK.md / EXAMPLE_REPORT.md / TRIAL_PROGRESS.md | 首测图解、合成成绩、试用指标与问题复现流程 |
+| .github/ISSUE_TEMPLATE/ / web/app.js | 公开故障与报告表单、本机摘要预览和复制 |
 | exam_registry.py / native_exam_generators.py | 四家不可变试卷规格、Claude/Gemini 独立生成器；exam.py 统一出卷/交卷 |
 | model_capabilities.py / docs/FOUR_FAMILY_DETECTION.md | 确切型号/协议参数支持表、四家优先级与独立校准边界 |
 | tests/legacy_exam_papers.json / native_exam_papers.json / test_native_exam_engine.py / test_gemini_exam_engine.py | 12 份旧卷摘要、新原生试卷独立答案与边界回归 |

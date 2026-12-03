@@ -92,7 +92,8 @@ test('quality and reasoning estimates include all reference calls',()=>{
 test('custom names and UI-only model mappings never enter browser exports', () => {
   const result = ui.exportSnapshot({schema_version:1,history:[],display_names:{'relay-1':'PRIVATE-NAME'},
     model_choices:{'relay-1':['gpt-test']},reasoning_catalog:{},catalog_models:{},catalog_reasoning:{},catalog_wires:{},desktop:true,
-    official_presets:[{id:'openai',label:'OpenAI'}],history_reports:[{headline:'shared copy'}]});
+    official_presets:[{id:'openai',label:'OpenAI'}],history_reports:[{headline:'shared copy'}],
+    feedback_environment:{system:'windows',version:'0.3.0'}});
   assert.deepEqual(result,{schema_version:1,history:[]});
 });
 test('official reference summary shows the selected provider and exact model mapping', () => {
@@ -161,7 +162,7 @@ test('only new assessment interruptions prompt the user', () => {
   const cancelled = {...old, job_id:'cancelled', status:'cancelled'};
   const data = {history:[failed,old,cancelled], history_reports:[{headline:'检测中止'},{headline:'旧结果'},{}]};
   assert.deepEqual(ui.newAssessmentFailures(null, data), []);
-  assert.deepEqual(ui.newAssessmentFailures({history:[old]}, data), [{headline:'检测中止'}]);
+  assert.deepEqual(ui.newAssessmentFailures({history:[old]}, data), [{record:failed,report:{headline:'检测中止'}}]);
   assert.deepEqual(ui.newAssessmentFailures(data, data), []);
   assert.match(ui.assessmentProgress({retry:{source_kind:'reference',retry_question:3,retry_attempt:2}}), /官方参考.*第 3 题.*第 2 次/);
 });
@@ -205,6 +206,49 @@ test('exam shows both sides of completion independently of attempts and alerts o
   const cancelled = {...failure, status:'cancelled', job_id:'cancelled-exam'};
   const brief = {headline:'未交卷',diagnostics:['官方参考第 8 题失败'],next_step:'检查连接'};
   const data = {history:[failure,cancelled],history_reports:[brief,brief]};
-  assert.deepEqual(ui.newAssessmentFailures({history:[]}, data), [brief]);
+  assert.deepEqual(ui.newAssessmentFailures({history:[]}, data), [{record:failure,report:brief}]);
   assert.deepEqual(ui.newAssessmentFailures(data, data), []);
+});
+
+test('feedback discloses one chosen synthetic item and bounded report counts only', () => {
+  const record = {
+    mode:'capability_exam', suite_version:'claude-exam-v1', model_family:'claude', task_seed:41, task_count:120,
+    target_id:'private-target-id', source_alias:'relay-42', model:'private-provider-model',
+    paired_result:{valid_pairs:120,target_correct:72,reference_correct:108},
+    item_results:[
+      {question_number:1,source_kind:'relay',template:'claude_truth_models',seed:41,difficulty:2,attempts:1,
+        correct:false,format_state:'valid',raw_response:'private sole response'},
+      {question_number:2,source_kind:'reference',template:'claude_slice_trace',seed:42,difficulty:3,attempts:1,
+        error_code:'answer_format',format_state:'answer_format',grading_issue:'missing_fields',answer:'private answer'},
+      {question_number:3,source_kind:'reference',template:'claude_slice_trace',seed:43,difficulty:3,attempts:0}
+    ]
+  };
+  const environment = {system:'macos',version:'0.3.1',account:'private-user'};
+  const whole = JSON.parse(ui.feedbackSummary(environment, record));
+  assert.deepEqual(whole, {os:'macos',app_version:'0.3.1',mode:'capability_exam',suite_version:'claude-exam-v1',
+    model_family:'claude',task_seed:41,task_count:120,scores:{valid_pairs:120,target_correct:72,reference_correct:108}});
+  const chosen = JSON.parse(ui.feedbackSummary(environment, record, null, 1));
+  assert.deepEqual(chosen, {...whole, item:{question_number:2,source_kind:'reference',template:'claude_slice_trace',
+    seed:42,difficulty:3,format_state:'answer_format',grading_issue:'missing_fields',error_code:'answer_format'}});
+  assert.deepEqual(JSON.parse(ui.feedbackSummary(environment, record, null, 2)), whole);
+});
+
+test('failure feedback strips private and wrong-type values including arbitrary error and template strings', () => {
+  const privateString = 'https://private.invalid/api?key=secret';
+  const record = {
+    mode:'assessment',suite_version:privateString, model_family:privateString, task_count:1.5,
+    task_seed:privateString, failure_source:'relay', failure_question:4,
+    item_results:[{question_number:4,source_kind:'relay',attempts:1,template:privateString,
+      seed:2**40, difficulty:'3', correct:'false', error_code:privateString, format_state:privateString,
+      grading_issue:privateString,raw_response:privateString}],
+    target_id:privateString, model:privateString
+  };
+  const environment = {system:privateString, version:'1.2.3\n'};
+  assert.deepEqual(JSON.parse(ui.feedbackSummary(environment, record, {stage:'assessment_run',code:privateString})), {
+    os:'unknown',app_version:'unknown',stage:'assessment_run',mode:'assessment',error_code:'request_failed',
+    failure_source:'relay',failure_question:4,item:{question_number:4,source_kind:'relay'}
+  });
+  assert.deepEqual(JSON.parse(ui.feedbackSummary(environment, {}, {stage:privateString,code:'unsupported_schema'})), {
+    os:'unknown',app_version:'unknown',error_code:'unsupported_schema'
+  });
 });

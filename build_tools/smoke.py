@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,9 @@ def smoke(bundle):
             raise ValueError('worker_accounting_failed')
         if not (resources/'relay_auditor/web/index.html').is_file() or not (resources/'assets/codex-lens.png').is_file():
             raise ValueError('ui_resource_missing')
+        version = (resources/'VERSION').read_text(encoding='ascii').strip()
+        if not re.fullmatch(r'[0-9]{1,5}(?:\.[0-9]{1,5}){2}', version):
+            raise ValueError('ui_version_missing')
         manual = resources/'relay_auditor/web/manual'
         guide = json.loads((manual/'content.json').read_text(encoding='utf-8'))
         for chapter in guide['chapters']:

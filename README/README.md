@@ -1,5 +1,7 @@
 # Codex Lens · Relay Model Evaluation
 
+Run a 10-question check of your Claude or Codex relay and see what it got right, where it lost points and what to do next. An official API key enables a comparison with the same model. [Downloads](https://github.com/liudabo-art/Codex-Lens/releases) · [Synthetic example report](../docs/EXAMPLE_REPORT.md) · [First check walkthrough with screenshots](../docs/FIRST_CHECK.md) · [Send feedback](https://github.com/liudabo-art/Codex-Lens/issues/new/choose)
+
 **Version 0.3.0:** OpenAI/GPT/Codex and Anthropic/Claude are co-P0; DeepSeek and Google/Gemini are P1. All four have dedicated 120/180-question software flows, with `exam-v2` for GPT/DeepSeek, `claude-exam-v1` and `gemini-exam-v1`. Exact-model reasoning choices are reviewed per protocol; unsupported settings are rejected without downgrading. Historical v0.2.0 assets and marks remain unchanged. All model results remain experimental. [Support, paper contracts and calibration boundaries](../docs/FOUR_FAMILY_DETECTION.md)
 
 Codex Lens is an experimental relay model evaluation tool maintained in this independent repository. Version **0.3.0** keeps `assessment-v4` and the anonymous v2 report contract, and registers a separate exam suite for each family. It originated as a Codex Token Usage Monitor module. The desktop and CLI share one Python engine, and `VERSION` defines the package version. Publication status and package availability come from GitHub Releases. [0.3.0 release notes](../docs/RELEASE_NOTES.md)
